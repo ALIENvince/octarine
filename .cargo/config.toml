@@ -1,0 +1,5 @@
+[alias]
+# Clippy on lib, bin and tests; any warning fails the run.
+lint = "clippy --all-targets -- -D warnings"
+# Deep perft: optimized build, runs the #[ignore]d tests too.
+perft = "test --release --test perft -- --include-ignored"
