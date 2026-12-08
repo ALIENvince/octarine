@@ -31,8 +31,7 @@ Lint levels are configured in `Cargo.toml` under `[lints]` (clippy `pedantic` en
 ## Structure
 
 - `src/lib.rs` — library crate; the public API used by integration tests. Engine code is meant to live here (or in modules under it).
-- `src/main.rs` — binary; currently also holds the user's first draft of the engine types (to be moved into the library by the user).
-- `src/tests.rs` — unit tests (`#[cfg(test)] mod tests;` in `main.rs`).
+- `src/main.rs` — binary; minimal placeholder (the first draft was removed on restart, see commit a0217b5).
 - `tests/perft.rs` — perft integration tests against well-known positions (startpos, Kiwipete, chessprogramming.org positions 3–6). Shallow depths run by default; deep depths are `#[ignore]` and meant for `cargo perft`.
 
 ## Perft contract
