@@ -24,6 +24,34 @@ pub enum Piece {
     King,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Square(u8);
+impl Square {
+    #[must_use]
+    pub fn new(file: u8, rank: u8) -> Self {
+        debug_assert!(file < 8, "invalid file");
+        debug_assert!(rank < 8, "invalid rank");
+
+        let index: u8 = rank * 8 + file;
+        Square(index)
+    }
+
+    #[must_use]
+    pub fn file(self) -> u8 {
+        self.0 % 8
+    }
+
+    #[must_use]
+    pub fn rank(self) -> u8 {
+        self.0 / 8
+    }
+
+    #[must_use]
+    pub fn index(self) -> usize {
+        usize::from(self.0)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -66,5 +94,38 @@ mod tests {
     fn opposite_never_returns_same_color() {
         assert_ne!(Color::White.opposite(), Color::White);
         assert_ne!(Color::Black.opposite(), Color::Black);
+    }
+
+    #[test]
+    fn square_new_uses_lerf_indexing() {
+        assert_eq!(Square::new(0, 0).index(), 0); // a1
+        assert_eq!(Square::new(7, 0).index(), 7); // h1
+        assert_eq!(Square::new(0, 1).index(), 8); // a2
+        assert_eq!(Square::new(4, 3).index(), 28); // e4
+        assert_eq!(Square::new(7, 7).index(), 63); // h8
+    }
+
+    #[test]
+    fn square_file_and_rank_from_index() {
+        let c6 = Square::new(2, 5);
+        assert_eq!(c6.index(), 42);
+        assert_eq!(c6.file(), 2);
+        assert_eq!(c6.rank(), 5);
+    }
+
+    #[test]
+    fn square_file_rank_round_trip() {
+        for rank in 0..8 {
+            for file in 0..8 {
+                let sq = Square::new(file, rank);
+                assert_eq!((sq.file(), sq.rank()), (file, rank));
+            }
+        }
+    }
+
+    #[test]
+    #[should_panic(expected = "invalid file")]
+    fn square_new_rejects_out_of_range_file() {
+        let _ = Square::new(8, 0);
     }
 }
