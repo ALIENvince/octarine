@@ -1,3 +1,5 @@
+use core::fmt;
+use core::iter::Iterator;
 use std::ops::{BitAnd, BitOr, Not};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -81,6 +83,22 @@ impl Not for BitBoard {
     }
 }
 
+impl fmt::Display for BitBoard {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        for rank in (0..8).rev() {
+            for file in 0..8 {
+                let index = Square::new(file, rank).index();
+                if (self.0 >> index) & 1 == 1 {
+                    write!(f, "X ")?;
+                }
+                else {write!(f, ". ")?}
+            }
+            writeln!(f)?;
+        };
+        Ok(())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -156,5 +174,63 @@ mod tests {
     #[should_panic(expected = "invalid file")]
     fn square_new_rejects_out_of_range_file() {
         let _ = Square::new(8, 0);
+    }
+
+    // Rank 1 (a1..h1) and file A (a1..a8), as raw u64 masks.
+    const RANK_1: u64 = 0x0000_0000_0000_00FF;
+    const FILE_A: u64 = 0x0101_0101_0101_0101;
+
+    #[test]
+    fn bitboard_and_is_intersection() {
+        let rank1 = BitBoard(RANK_1);
+        let file_a = BitBoard(FILE_A);
+        assert_eq!(rank1 & file_a, BitBoard(1)); // only a1
+        assert_eq!(rank1 & BitBoard(0), BitBoard(0));
+    }
+
+    #[test]
+    fn bitboard_or_is_union() {
+        let rank1 = BitBoard(RANK_1);
+        let file_a = BitBoard(FILE_A);
+        assert_eq!(rank1 | file_a, BitBoard(RANK_1 | FILE_A));
+        assert_eq!((rank1 | file_a).0.count_ones(), 15); // 8 + 8 - a1
+        assert_eq!(rank1 | BitBoard(0), rank1);
+    }
+
+    #[test]
+    fn bitboard_not_is_complement() {
+        assert_eq!(!BitBoard(0), BitBoard(u64::MAX));
+        assert_eq!(!BitBoard(RANK_1), BitBoard(0xFFFF_FFFF_FFFF_FF00));
+    }
+
+    #[test]
+    fn bitboard_not_is_an_involution() {
+        let bb = BitBoard(FILE_A);
+        assert_eq!(!!bb, bb);
+    }
+
+    #[test]
+    fn bitboard_and_with_complement_is_empty() {
+        let bb = BitBoard(RANK_1 | FILE_A);
+        assert_eq!(bb & !bb, BitBoard(0));
+        assert_eq!(bb | !bb, BitBoard(u64::MAX));
+    }
+
+    #[test]
+    fn bitboard_display_puts_rank_8_on_top() {
+        // a1 (bit 0) and h8 (bit 63): a1 must be bottom-left, h8 top-right.
+        let bb = BitBoard(1 | (1 << 63));
+        let text = bb.to_string();
+        let lines: Vec<&str> = text.lines().collect();
+        assert_eq!(lines.len(), 8);
+        assert_eq!(lines[0].trim_end(), ". . . . . . . X"); // rank 8
+        assert_eq!(lines[7].trim_end(), "X . . . . . . ."); // rank 1
+    }
+
+    #[test]
+    fn bitboard_display_empty_board() {
+        let text = BitBoard(0).to_string();
+        assert!(!text.contains('X'));
+        assert_eq!(text.matches('.').count(), 64);
     }
 }
