@@ -1,5 +1,4 @@
-use core::fmt;
-use core::iter::Iterator;
+use std::fmt;
 use std::ops::{BitAnd, BitOr, Not};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -90,11 +89,12 @@ impl fmt::Display for BitBoard {
                 let index = Square::new(file, rank).index();
                 if (self.0 >> index) & 1 == 1 {
                     write!(f, "X ")?;
+                } else {
+                    write!(f, ". ")?;
                 }
-                else {write!(f, ". ")?}
             }
             writeln!(f)?;
-        };
+        }
         Ok(())
     }
 }
