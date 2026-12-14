@@ -1,0 +1,457 @@
+use core::iter::Iterator;
+
+use crate::types::{BitBoard, Color, Piece, Square};
+
+// Castling rights
+const EMPTY_CASTLE_RIGHTS: u8 = 0b0000;
+const WHITE_KINGSIDE: u8 = 0b0001;
+const WHITE_QUEENSIDE: u8 = 0b0010;
+const BLACK_KINGSIDE: u8 = 0b0100;
+const BLACK_QUEENSIDE: u8 = 0b1000;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Position {
+    pieces: [[BitBoard; 6]; 2],
+    side_to_move: Color,
+    castle: u8,
+    enpassant: Option<Square>,
+    halfmove: u16,
+    fullmove: u16,
+}
+impl Position {
+    #[must_use]
+    pub fn from_fen(fen: &str) -> Option<Self> {
+        let fields: Vec<&str> = fen.split_whitespace().collect();
+        let [p, stm, c, ep, hm, fm] = fields[..] else {
+            return None;
+        };
+        Some(Self {
+            pieces: parse_fen_placement(p)?,
+            side_to_move: parse_fen_side_to_play(stm)?,
+            castle: parse_fen_castle_rights(c)?,
+            enpassant: parse_fen_en_passant(ep).ok()?,
+            halfmove: parse_fen_half_move(hm)?,
+            fullmove: parse_fen_full_move(fm)?,
+        })
+    }
+}
+
+fn piece_from_char(c: char) -> Option<(Color, Piece)> {
+    let color = if c.is_ascii_lowercase() {
+        Color::Black
+    } else {
+        Color::White
+    };
+
+    match c.to_ascii_lowercase() {
+        'p' => Some((color, Piece::Pawn)),
+        'n' => Some((color, Piece::Knight)),
+        'b' => Some((color, Piece::Bishop)),
+        'r' => Some((color, Piece::Rook)),
+        'q' => Some((color, Piece::Queen)),
+        'k' => Some((color, Piece::King)),
+        _ => None,
+    }
+}
+
+fn parse_fen_placement(placement: &str) -> Option<[[BitBoard; 6]; 2]> {
+    let mut pieces = [[BitBoard::EMPTY; 6]; 2];
+    let ranks = placement.split('/');
+    let control_ranks = ranks.clone().count();
+    if control_ranks != 8 {
+        return None;
+    }
+
+    for (str_rank, u8_rank) in ranks.zip((0..8).rev()) {
+        let mut cur_file_index = 0;
+        for c in str_rank.chars() {
+            if let Some(i) = c.to_digit(10) {
+                cur_file_index += i;
+            } else {
+                if cur_file_index >= 8 {
+                    return None;
+                }
+                let (color, piece) = piece_from_char(c)?;
+                let u8_file = u8::try_from(cur_file_index).ok()?;
+                pieces[color as usize][piece as usize].set(Square::new(u8_file, u8_rank));
+                cur_file_index += 1;
+            }
+        }
+        if cur_file_index != 8 {
+            return None;
+        }
+    }
+    Some(pieces)
+}
+
+fn parse_fen_side_to_play(stp: &str) -> Option<Color> {
+    match stp {
+        "b" => Some(Color::Black),
+        "w" => Some(Color::White),
+        _ => None,
+    }
+}
+
+fn parse_fen_castle_rights(cr: &str) -> Option<u8> {
+    let mut res: u8 = EMPTY_CASTLE_RIGHTS;
+    if cr.is_empty() {
+        return None;
+    }
+    if cr == "-" {
+        return Some(res);
+    }
+    for c in cr.chars() {
+        let mask = match c {
+            'K' => WHITE_KINGSIDE,
+            'Q' => WHITE_QUEENSIDE,
+            'k' => BLACK_KINGSIDE,
+            'q' => BLACK_QUEENSIDE,
+            _ => return None,
+        };
+        if res & mask != 0 {
+            return None;
+        }
+        res |= mask;
+    }
+    Some(res)
+}
+
+fn parse_fen_en_passant(field: &str) -> Result<Option<Square>, ()> {
+    if field == "-" {
+        return Ok(None);
+    }
+    match Square::from_square_name(field) {
+        Some(sq) if matches!(sq.rank(), 2 | 5) => Ok(Some(sq)),
+        _ => Err(()),
+    }
+}
+
+fn parse_fen_half_move(field: &str) -> Option<u16> {
+    if !field.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    if field.len() > 1 && field.starts_with('0') {
+        return None;
+    }
+    field.parse::<u16>().ok()
+}
+
+fn parse_fen_full_move(field: &str) -> Option<u16> {
+    match parse_fen_half_move(field) {
+        Some(x) if x != 0 => Some(x),
+        _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn piece_from_char_maps_every_fen_letter() {
+        let expected = [
+            ('p', Piece::Pawn),
+            ('n', Piece::Knight),
+            ('b', Piece::Bishop),
+            ('r', Piece::Rook),
+            ('q', Piece::Queen),
+            ('k', Piece::King),
+        ];
+        for (c, piece) in expected {
+            assert_eq!(piece_from_char(c), Some((Color::Black, piece)));
+            let upper = c.to_ascii_uppercase();
+            assert_eq!(piece_from_char(upper), Some((Color::White, piece)));
+        }
+    }
+
+    #[test]
+    fn piece_from_char_rejects_other_characters() {
+        for c in ['x', 'X', '1', '8', '/', '-', ' ', 'é', '♞'] {
+            assert_eq!(piece_from_char(c), None, "accepted {c:?}");
+        }
+    }
+
+    /// Builds a bitboard from `(file, rank)` pairs, both counted from 0.
+    fn board(squares: &[(u8, u8)]) -> BitBoard {
+        let mut bb = BitBoard::EMPTY;
+        for &(file, rank) in squares {
+            bb.set(Square::new(file, rank));
+        }
+        bb
+    }
+
+    #[test]
+    fn placement_empty_board() {
+        let pieces = parse_fen_placement("8/8/8/8/8/8/8/8");
+        assert_eq!(pieces, Some([[BitBoard::EMPTY; 6]; 2]));
+    }
+
+    #[test]
+    fn placement_starting_position() {
+        let pieces = parse_fen_placement("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR").unwrap();
+        for (color, back_rank, pawn_rank) in [(Color::White, 0, 1), (Color::Black, 7, 6)] {
+            let side = pieces[color as usize];
+            let pawns: Vec<_> = (0..8).map(|file| (file, pawn_rank)).collect();
+            assert_eq!(side[Piece::Pawn as usize], board(&pawns));
+            for (piece, files) in [
+                (Piece::Rook, vec![0, 7]),
+                (Piece::Knight, vec![1, 6]),
+                (Piece::Bishop, vec![2, 5]),
+                (Piece::Queen, vec![3]),
+                (Piece::King, vec![4]),
+            ] {
+                let squares: Vec<_> = files.into_iter().map(|file| (file, back_rank)).collect();
+                assert_eq!(side[piece as usize], board(&squares), "{color:?} {piece:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn placement_mixes_digits_and_letters() {
+        // Position 3 from chessprogramming.org
+        let pieces = parse_fen_placement("8/2p5/3p4/KP5r/1R3p1k/8/4P1P1/8").unwrap();
+        let white = pieces[Color::White as usize];
+        let black = pieces[Color::Black as usize];
+        assert_eq!(white[Piece::King as usize], board(&[(0, 4)]));
+        assert_eq!(white[Piece::Rook as usize], board(&[(1, 3)]));
+        assert_eq!(
+            white[Piece::Pawn as usize],
+            board(&[(1, 4), (4, 1), (6, 1)])
+        );
+        assert_eq!(black[Piece::King as usize], board(&[(7, 3)]));
+        assert_eq!(black[Piece::Rook as usize], board(&[(7, 4)]));
+        assert_eq!(
+            black[Piece::Pawn as usize],
+            board(&[(2, 6), (3, 5), (5, 3)])
+        );
+    }
+
+    #[test]
+    fn placement_rejects_unknown_letter() {
+        assert_eq!(parse_fen_placement("7x/8/8/8/8/8/8/8"), None);
+    }
+
+    #[test]
+    fn placement_rejects_wrong_number_of_ranks() {
+        assert_eq!(parse_fen_placement(""), None);
+        assert_eq!(parse_fen_placement("8/8/8/8/8/8/8"), None, "7 ranks");
+        assert_eq!(parse_fen_placement("8/8/8/8/8/8/8/8/8"), None, "9 ranks");
+    }
+
+    #[test]
+    fn placement_rejects_rank_too_short() {
+        assert_eq!(parse_fen_placement("7/8/8/8/8/8/8/8"), None);
+        assert_eq!(parse_fen_placement("rn5/8/8/8/8/8/8/8"), None);
+    }
+
+    #[test]
+    fn placement_rejects_rank_too_long() {
+        assert_eq!(parse_fen_placement("9/8/8/8/8/8/8/8"), None);
+        assert_eq!(parse_fen_placement("8p/8/8/8/8/8/8/8"), None);
+        assert_eq!(parse_fen_placement("ppppppppp/8/8/8/8/8/8/8"), None);
+    }
+
+    #[test]
+    fn side_to_play_accepts_w_and_b() {
+        assert_eq!(parse_fen_side_to_play("w"), Some(Color::White));
+        assert_eq!(parse_fen_side_to_play("b"), Some(Color::Black));
+    }
+
+    #[test]
+    fn side_to_play_rejects_anything_else() {
+        for field in ["", "W", "B", "wb", "white", "-", " w", "w "] {
+            assert_eq!(parse_fen_side_to_play(field), None, "accepted {field:?}");
+        }
+    }
+
+    #[test]
+    fn castle_rights_dash_means_none() {
+        assert_eq!(parse_fen_castle_rights("-"), Some(0));
+    }
+
+    #[test]
+    fn castle_rights_single_letters() {
+        assert_eq!(parse_fen_castle_rights("K"), Some(0b0001));
+        assert_eq!(parse_fen_castle_rights("Q"), Some(0b0010));
+        assert_eq!(parse_fen_castle_rights("k"), Some(0b0100));
+        assert_eq!(parse_fen_castle_rights("q"), Some(0b1000));
+    }
+
+    #[test]
+    fn castle_rights_combinations() {
+        assert_eq!(parse_fen_castle_rights("KQkq"), Some(0b1111));
+        assert_eq!(parse_fen_castle_rights("Kq"), Some(0b1001));
+        assert_eq!(parse_fen_castle_rights("Qk"), Some(0b0110));
+        assert_eq!(parse_fen_castle_rights("KQ"), Some(0b0011));
+        assert_eq!(parse_fen_castle_rights("kq"), Some(0b1100));
+    }
+
+    #[test]
+    fn castle_rights_rejects_unknown_characters() {
+        for field in ["x", "KQkx", "-K", "K-", "--", "KQ kq", "1"] {
+            assert_eq!(parse_fen_castle_rights(field), None, "accepted {field:?}");
+        }
+    }
+
+    #[test]
+    fn castle_rights_rejects_empty_field() {
+        assert_eq!(parse_fen_castle_rights(""), None);
+    }
+
+    #[test]
+    fn castle_rights_rejects_duplicates() {
+        for field in ["KK", "qq", "KQkqK", "KkK"] {
+            assert_eq!(parse_fen_castle_rights(field), None, "accepted {field:?}");
+        }
+    }
+
+    #[test]
+    fn en_passant_dash_means_no_square() {
+        assert_eq!(parse_fen_en_passant("-"), Ok(None));
+    }
+
+    #[test]
+    fn en_passant_accepts_ranks_3_and_6() {
+        assert_eq!(parse_fen_en_passant("e3"), Ok(Some(Square::new(4, 2))));
+        assert_eq!(parse_fen_en_passant("d6"), Ok(Some(Square::new(3, 5))));
+        // Edge files.
+        assert_eq!(parse_fen_en_passant("a3"), Ok(Some(Square::new(0, 2))));
+        assert_eq!(parse_fen_en_passant("h6"), Ok(Some(Square::new(7, 5))));
+    }
+
+    #[test]
+    fn en_passant_rejects_valid_squares_on_other_ranks() {
+        for field in ["e1", "e2", "e4", "e5", "e7", "e8"] {
+            assert_eq!(parse_fen_en_passant(field), Err(()), "accepted {field:?}");
+        }
+    }
+
+    #[test]
+    fn en_passant_rejects_malformed_fields() {
+        for field in ["", "--", "e", "e33", "i3", "E3", "3e", "e0"] {
+            assert_eq!(parse_fen_en_passant(field), Err(()), "accepted {field:?}");
+        }
+    }
+
+    #[test]
+    fn half_move_accepts_zero_and_large_values() {
+        assert_eq!(parse_fen_half_move("0"), Some(0));
+        assert_eq!(parse_fen_half_move("42"), Some(42));
+        assert_eq!(parse_fen_half_move("150"), Some(150));
+        assert_eq!(parse_fen_half_move("65535"), Some(u16::MAX));
+    }
+
+    #[test]
+    fn half_move_rejects_non_numbers() {
+        // "65536" overflows u16, "-1" is negative.
+        for field in ["", "-", "abc", "1a", "1.5", " 1", "-1", "65536"] {
+            assert_eq!(parse_fen_half_move(field), None, "accepted {field:?}");
+        }
+    }
+
+    #[test]
+    fn half_move_rejects_sign_and_leading_zeros() {
+        // `str::parse` accepts these, but FEN does not.
+        for field in ["+5", "+0", "00", "007", "01"] {
+            assert_eq!(parse_fen_half_move(field), None, "accepted {field:?}");
+        }
+    }
+
+    #[test]
+    fn full_move_rejects_sign_and_leading_zeros() {
+        for field in ["+1", "01", "0010"] {
+            assert_eq!(parse_fen_full_move(field), None, "accepted {field:?}");
+        }
+    }
+
+    #[test]
+    fn full_move_accepts_positive_values() {
+        assert_eq!(parse_fen_full_move("1"), Some(1));
+        assert_eq!(parse_fen_full_move("269"), Some(269)); // longer than u8 allows
+        assert_eq!(parse_fen_full_move("65535"), Some(u16::MAX));
+    }
+
+    #[test]
+    fn full_move_rejects_zero() {
+        assert_eq!(parse_fen_full_move("0"), None);
+    }
+
+    #[test]
+    fn full_move_rejects_non_numbers() {
+        for field in ["", "-", "abc", "1a", "-1", "65536"] {
+            assert_eq!(parse_fen_full_move(field), None, "accepted {field:?}");
+        }
+    }
+
+    const STARTPOS: &str = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+
+    #[test]
+    fn from_fen_parses_startpos() {
+        let pos = Position::from_fen(STARTPOS).expect("startpos should parse");
+        assert_eq!(
+            Some(pos.pieces),
+            parse_fen_placement("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR")
+        );
+        assert_eq!(pos.side_to_move, Color::White);
+        assert_eq!(pos.castle, 0b1111);
+        assert_eq!(pos.enpassant, None);
+        assert_eq!(pos.halfmove, 0);
+        assert_eq!(pos.fullmove, 1);
+    }
+
+    #[test]
+    fn from_fen_parses_all_perft_positions() {
+        // Same positions as tests/perft.rs.
+        let fens = [
+            STARTPOS,
+            "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1",
+            "8/2p5/3p4/KP5r/1R3p1k/8/4P1P1/8 w - - 0 1",
+            "r3k2r/Pppp1ppp/1b3nbN/nP6/BBP1P3/q4N2/Pp1P2PP/R2Q1RK1 w kq - 0 1",
+            "rnbq1k1r/pp1Pbppp/2p5/8/2B5/8/PPP1NnPP/RNBQK2R w KQ - 1 8",
+            "r4rk1/1pp1qppp/p1np1n2/2b1p1B1/2B1P3/P1NP1N2/1PP1QPPP/R4RK1 w - - 0 10",
+        ];
+        for fen in fens {
+            assert!(Position::from_fen(fen).is_some(), "rejected {fen:?}");
+        }
+    }
+
+    #[test]
+    fn from_fen_reads_every_field_in_order() {
+        // Black to move, partial castling, en passant, non-trivial counters.
+        let fen = "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR b Kq e3 3 12";
+        let pos = Position::from_fen(fen).expect("fen should parse");
+        assert_eq!(pos.side_to_move, Color::Black);
+        assert_eq!(pos.castle, 0b1001);
+        assert_eq!(pos.enpassant, Some(Square::new(4, 2)));
+        assert_eq!(pos.halfmove, 3);
+        assert_eq!(pos.fullmove, 12);
+    }
+
+    #[test]
+    fn from_fen_rejects_wrong_field_count() {
+        let fens = [
+            "",
+            "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0",
+            "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1 extra",
+        ];
+        for fen in fens {
+            assert_eq!(Position::from_fen(fen), None, "accepted {fen:?}");
+        }
+    }
+
+    #[test]
+    fn from_fen_rejects_one_bad_field() {
+        // Each FEN breaks exactly one field of STARTPOS.
+        let fens = [
+            "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBN w KQkq - 0 1",
+            "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR x KQkq - 0 1",
+            "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkk - 0 1",
+            "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq e4 0 1",
+            "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - +0 1",
+            "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 0",
+        ];
+        for fen in fens {
+            assert_eq!(Position::from_fen(fen), None, "accepted {fen:?}");
+        }
+    }
+}
