@@ -40,6 +40,18 @@ impl Square {
     }
 
     #[must_use]
+    pub fn from_square_name(name: &str) -> Option<Self> {
+        match *name.as_bytes() {
+            [first @ b'a'..=b'h', second @ b'1'..=b'8'] => {
+                let file = first - b'a';
+                let rank = second - b'1';
+                Some(Square::new(file, rank))
+            }
+            _ => None,
+        }
+    }
+
+    #[must_use]
     pub fn file(self) -> u8 {
         self.0 % 8
     }
@@ -57,6 +69,14 @@ impl Square {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct BitBoard(u64);
+impl BitBoard {
+    pub const EMPTY: Self = Self(0u64);
+    pub fn set(&mut self, square: Square) {
+        let index = square.index();
+        let mask = 1u64 << index;
+        self.0 |= mask;
+    }
+}
 
 impl BitAnd for BitBoard {
     type Output = Self;
@@ -176,6 +196,45 @@ mod tests {
         let _ = Square::new(8, 0);
     }
 
+    #[test]
+    fn from_square_name_parses_corners_and_center() {
+        assert_eq!(Square::from_square_name("a1"), Some(Square::new(0, 0)));
+        assert_eq!(Square::from_square_name("h1"), Some(Square::new(7, 0)));
+        assert_eq!(Square::from_square_name("a8"), Some(Square::new(0, 7)));
+        assert_eq!(Square::from_square_name("h8"), Some(Square::new(7, 7)));
+        assert_eq!(Square::from_square_name("e3"), Some(Square::new(4, 2)));
+    }
+
+    #[test]
+    fn from_square_name_accepts_all_64_squares() {
+        for (rank, r) in (0u8..).zip('1'..='8') {
+            for (file, f) in (0u8..).zip('a'..='h') {
+                let name = format!("{f}{r}");
+                let expected = Square::new(file, rank);
+                assert_eq!(Square::from_square_name(&name), Some(expected), "{name}");
+            }
+        }
+    }
+
+    #[test]
+    fn from_square_name_rejects_invalid_input() {
+        let invalid = [
+            "",    // empty
+            "a",   // too short
+            "a1b", // too long
+            "i1",  // file out of range (just after 'h')
+            "a0",  // rank out of range (just before '1')
+            "a9",  // rank out of range (just after '8')
+            "A1",  // uppercase file
+            "1a",  // swapped order
+            "é3",  // non-ASCII: 3 bytes in UTF-8
+            "-",   // FEN "no en passant" marker is not a square
+        ];
+        for name in invalid {
+            assert_eq!(Square::from_square_name(name), None, "{name:?}");
+        }
+    }
+
     // Rank 1 (a1..h1) and file A (a1..a8), as raw u64 masks.
     const RANK_1: u64 = 0x0000_0000_0000_00FF;
     const FILE_A: u64 = 0x0101_0101_0101_0101;
@@ -232,5 +291,32 @@ mod tests {
         let text = BitBoard(0).to_string();
         assert!(!text.contains('X'));
         assert_eq!(text.matches('.').count(), 64);
+    }
+
+    #[test]
+    fn bitboard_set_turns_on_a_single_bit() {
+        for rank in 0..8 {
+            for file in 0..8 {
+                let square = Square::new(file, rank);
+                let mut bb = BitBoard(0);
+                bb.set(square);
+                assert_eq!(bb.0.count_ones(), 1);
+                assert_eq!(bb.0.trailing_zeros() as usize, square.index());
+            }
+        }
+    }
+
+    #[test]
+    fn bitboard_set_keeps_other_bits() {
+        let mut bb = BitBoard(RANK_1);
+        bb.set(Square::new(4, 3)); // e4
+        assert_eq!(bb, BitBoard(RANK_1 | 1 << 28));
+    }
+
+    #[test]
+    fn bitboard_set_is_idempotent() {
+        let mut bb = BitBoard(RANK_1);
+        bb.set(Square::new(0, 0)); // a1, already on
+        assert_eq!(bb, BitBoard(RANK_1));
     }
 }
