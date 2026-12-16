@@ -33,6 +33,93 @@ impl Position {
             fullmove: parse_fen_full_move(fm)?,
         })
     }
+
+    fn rank_to_fen(&self, rank: u8) -> String {
+        let mut s = String::new();
+        let mut n = 0;
+        for file in 0..8 {
+            match self.piece_at(Square::new(file, rank)) {
+                Some((color, piece)) => {
+                    if n > 0 {
+                        s.push_str(&n.to_string());
+                        n = 0;
+                    }
+                    s.push(piece_to_char(color, piece));
+                }
+                None => n += 1,
+            }
+        }
+        if n > 0 {
+            s.push_str(&n.to_string());
+        }
+        s
+    }
+
+    fn placement_to_fen(&self) -> String {
+        let mut s = String::new();
+        for rank in (0..8).rev() {
+            s.push_str(&self.rank_to_fen(rank));
+            if rank != 0 {
+                s.push('/');
+            }
+        }
+        s
+    }
+
+    fn side_to_move_to_fen(&self) -> String {
+        let mut s = String::new();
+        match self.side_to_move {
+            Color::Black => s.push('b'),
+            Color::White => s.push('w'),
+        }
+        s
+    }
+
+    fn castle_rights_to_fen(&self) -> String {
+        let mut s = String::new();
+        let cr = self.castle;
+        if cr == EMPTY_CASTLE_RIGHTS {
+            return "-".to_string();
+        }
+        if cr & WHITE_KINGSIDE != 0 {
+            s.push('K');
+        }
+        if cr & WHITE_QUEENSIDE != 0 {
+            s.push('Q');
+        }
+        if cr & BLACK_KINGSIDE != 0 {
+            s.push('k');
+        }
+        if cr & BLACK_QUEENSIDE != 0 {
+            s.push('q');
+        }
+        s
+    }
+
+    fn en_passant_to_fen(&self) -> String {
+        match self.enpassant {
+            Some(sq) => sq.name(),
+            None => String::from("-"),
+        }
+    }
+    fn halfmove_to_fen(&self) -> String {
+        self.halfmove.to_string()
+    }
+    fn fullmove_to_fen(&self) -> String {
+        self.fullmove.to_string()
+    }
+    #[must_use]
+    pub fn to_fen(pos: &Self) -> String {
+        let place = &pos.placement_to_fen();
+        let side = &pos.side_to_move_to_fen();
+        let castle = &pos.castle_rights_to_fen();
+        let enpas = &pos.en_passant_to_fen();
+        let hm = &pos.halfmove_to_fen();
+        let fm = &pos.fullmove_to_fen();
+
+        format!("{place} {side} {castle} {enpas} {hm} {fm}")
+    }
+
     #[must_use]
     pub fn piece_at(&self, square: Square) -> Option<(Color, Piece)> {
         for color in Color::ALL {

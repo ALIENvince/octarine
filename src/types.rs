@@ -63,6 +63,13 @@ impl Square {
     }
 
     #[must_use]
+    pub fn name(self) -> String {
+        let f = self.file() + b'a';
+        let r = self.rank() + b'1';
+        format!("{}{}", f as char, r as char)
+    }
+
+    #[must_use]
     pub fn from_index(index: u8) -> Self {
         debug_assert!(index < 64, "invalid index");
         Square(index)
