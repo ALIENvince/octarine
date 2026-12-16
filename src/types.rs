@@ -8,6 +8,7 @@ pub enum Color {
 }
 
 impl Color {
+    pub const ALL: [Self; 2] = [Self::White, Self::Black];
     #[must_use]
     pub fn opposite(self) -> Self {
         match self {
@@ -25,6 +26,16 @@ pub enum Piece {
     Rook,
     Queen,
     King,
+}
+impl Piece {
+    pub const ALL: [Self; 6] = [
+        Self::Pawn,
+        Self::Knight,
+        Self::Bishop,
+        Self::Rook,
+        Self::Queen,
+        Self::King,
+    ];
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -75,6 +86,13 @@ impl BitBoard {
         let index = square.index();
         let mask = 1u64 << index;
         self.0 |= mask;
+    }
+
+    #[must_use]
+    pub fn contains(self, square: Square) -> bool {
+        let index = square.index();
+        let mask = 1u64 << index;
+        self.0 & mask != 0
     }
 }
 
@@ -318,5 +336,25 @@ mod tests {
         let mut bb = BitBoard(RANK_1);
         bb.set(Square::new(0, 0)); // a1, already on
         assert_eq!(bb, BitBoard(RANK_1));
+    }
+    #[test]
+    fn bitboard_contains_finds_every_square() {
+        for rank in 0..8 {
+            for file in 0..8 {
+                let square = Square::new(file, rank);
+                let mut bb = BitBoard::EMPTY;
+                bb.set(square);
+                assert!(bb.contains(square), "file {file}, rank {rank}");
+            }
+        }
+    }
+
+    #[test]
+    fn bitboard_contains_is_false_on_other_squares() {
+        let bb = BitBoard(RANK_1);
+        assert!(bb.contains(Square::new(7, 0))); // h1
+        assert!(!bb.contains(Square::new(0, 1))); // a2
+        assert!(!bb.contains(Square::new(4, 3))); // e4
+        assert!(!BitBoard::EMPTY.contains(Square::new(0, 0))); // a1
     }
 }

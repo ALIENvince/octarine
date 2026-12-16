@@ -1,6 +1,5 @@
-use core::iter::Iterator;
-
 use crate::types::{BitBoard, Color, Piece, Square};
+use std::fmt;
 
 // Castling rights
 const EMPTY_CASTLE_RIGHTS: u8 = 0b0000;
@@ -34,6 +33,32 @@ impl Position {
             fullmove: parse_fen_full_move(fm)?,
         })
     }
+    #[must_use]
+    pub fn piece_at(&self, square: Square) -> Option<(Color, Piece)> {
+        for color in Color::ALL {
+            for piece in Piece::ALL {
+                if self.pieces[color as usize][piece as usize].contains(square) {
+                    return Some((color, piece));
+                }
+            }
+        }
+        None
+    }
+}
+impl fmt::Display for Position {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        for rank in (0..=7).rev() {
+            for file in 0..=7 {
+                if let Some((color, piece)) = self.piece_at(Square::new(file, rank)) {
+                    write!(f, "{} ", piece_to_char(color, piece))?;
+                } else {
+                    write!(f, ". ")?;
+                }
+            }
+            writeln!(f)?;
+        }
+        Ok(())
+    }
 }
 
 fn piece_from_char(c: char) -> Option<(Color, Piece)> {
@@ -52,6 +77,21 @@ fn piece_from_char(c: char) -> Option<(Color, Piece)> {
         'k' => Some((color, Piece::King)),
         _ => None,
     }
+}
+
+fn piece_to_char(color: Color, piece: Piece) -> char {
+    let res = match piece {
+        Piece::Pawn => 'P',
+        Piece::Knight => 'N',
+        Piece::Bishop => 'B',
+        Piece::Rook => 'R',
+        Piece::Queen => 'Q',
+        Piece::King => 'K',
+    };
+    if color == Color::Black {
+        return res.to_ascii_lowercase();
+    }
+    res
 }
 
 fn parse_fen_placement(placement: &str) -> Option<[[BitBoard; 6]; 2]> {
@@ -168,6 +208,16 @@ mod tests {
     fn piece_from_char_rejects_other_characters() {
         for c in ['x', 'X', '1', '8', '/', '-', ' ', 'é', '♞'] {
             assert_eq!(piece_from_char(c), None, "accepted {c:?}");
+        }
+    }
+
+    #[test]
+    fn piece_to_char_is_the_inverse_of_piece_from_char() {
+        for color in Color::ALL {
+            for piece in Piece::ALL {
+                let c = piece_to_char(color, piece);
+                assert_eq!(piece_from_char(c), Some((color, piece)), "got {c:?}");
+            }
         }
     }
 
@@ -453,5 +503,74 @@ mod tests {
         for fen in fens {
             assert_eq!(Position::from_fen(fen), None, "accepted {fen:?}");
         }
+    }
+    fn piece_on(pos: &Position, name: &str) -> Option<(Color, Piece)> {
+        pos.piece_at(Square::from_square_name(name).expect("valid square name"))
+    }
+
+    #[test]
+    fn piece_at_reads_startpos() {
+        let pos = Position::from_fen(STARTPOS).expect("startpos should parse");
+        assert_eq!(piece_on(&pos, "e1"), Some((Color::White, Piece::King)));
+        assert_eq!(piece_on(&pos, "e8"), Some((Color::Black, Piece::King)));
+        assert_eq!(piece_on(&pos, "d1"), Some((Color::White, Piece::Queen)));
+        assert_eq!(piece_on(&pos, "a8"), Some((Color::Black, Piece::Rook)));
+        assert_eq!(piece_on(&pos, "g1"), Some((Color::White, Piece::Knight)));
+        assert_eq!(piece_on(&pos, "c8"), Some((Color::Black, Piece::Bishop)));
+        assert_eq!(piece_on(&pos, "h7"), Some((Color::Black, Piece::Pawn)));
+    }
+
+    #[test]
+    fn piece_at_is_none_on_empty_squares() {
+        let pos = Position::from_fen(STARTPOS).expect("startpos should parse");
+        for rank in 2..6 {
+            for file in 0..8 {
+                assert_eq!(pos.piece_at(Square::new(file, rank)), None);
+            }
+        }
+    }
+
+    #[test]
+    fn piece_at_finds_every_color_and_piece() {
+        let square = Square::new(4, 3); // e4
+        for color in Color::ALL {
+            for piece in Piece::ALL {
+                let mut pos = Position::from_fen("8/8/8/8/8/8/8/8 w - - 0 1")
+                    .expect("empty board should parse");
+                pos.pieces[color as usize][piece as usize].set(square);
+                assert_eq!(pos.piece_at(square), Some((color, piece)));
+            }
+        }
+    }
+
+    /// Renders `fen` through `Display`, one string per line, trailing spaces removed.
+    fn display_lines(fen: &str) -> Vec<String> {
+        let pos = Position::from_fen(fen).expect("valid FEN");
+        let text = pos.to_string();
+        text.lines().map(|l| l.trim_end().to_owned()).collect()
+    }
+
+    #[test]
+    fn display_startpos() {
+        let expected = [
+            "r n b q k b n r",
+            "p p p p p p p p",
+            ". . . . . . . .",
+            ". . . . . . . .",
+            ". . . . . . . .",
+            ". . . . . . . .",
+            "P P P P P P P P",
+            "R N B Q K B N R",
+        ];
+        assert_eq!(display_lines(STARTPOS), expected);
+    }
+
+    #[test]
+    fn display_is_neither_flipped_nor_mirrored() {
+        // Asymmetric on purpose: black rook a8, white king h1, white pawn b3.
+        let lines = display_lines("r7/8/8/8/8/1P6/8/7K w - - 0 1");
+        assert_eq!(lines[0], "r . . . . . . .");
+        assert_eq!(lines[5], ". P . . . . . .");
+        assert_eq!(lines[7], ". . . . . . . K");
     }
 }
