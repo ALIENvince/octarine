@@ -63,6 +63,12 @@ impl Square {
     }
 
     #[must_use]
+    pub fn from_index(index: u8) -> Self {
+        debug_assert!(index < 64, "invalid index");
+        Square(index)
+    }
+
+    #[must_use]
     pub fn file(self) -> u8 {
         self.0 % 8
     }
