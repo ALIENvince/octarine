@@ -1,4 +1,8 @@
 use crate::types::{BitBoard, Square};
+use std::sync::LazyLock;
+
+static KNIGHT_TABLE: LazyLock<[BitBoard; 64]> = LazyLock::new(|| leaper_table(KNIGHT_JUMPS));
+static KING_TABLE: LazyLock<[BitBoard; 64]> = LazyLock::new(|| leaper_table(KING_JUMPS));
 
 // Knight jumps, clockwise: (file, rank)
 const KNIGHT_JUMPS: [(i8, i8); 8] = [
@@ -46,10 +50,19 @@ fn leaper_attacks(square: Square, jumps: [(i8, i8); 8]) -> BitBoard {
 }
 #[must_use]
 pub fn knight_attacks(square: Square) -> BitBoard {
-    leaper_attacks(square, KNIGHT_JUMPS)
+    KNIGHT_TABLE[square.index()]
 }
 
 #[must_use]
 pub fn king_attacks(square: Square) -> BitBoard {
-    leaper_attacks(square, KING_JUMPS)
+    KING_TABLE[square.index()]
+}
+
+fn leaper_table(jumps: [(i8, i8); 8]) -> [BitBoard; 64] {
+    let mut table: [BitBoard; 64] = [BitBoard::EMPTY; 64];
+    for index in 0..64 {
+        let square = Square::from_index(index);
+        table[square.index()] = leaper_attacks(square, jumps);
+    }
+    table
 }
