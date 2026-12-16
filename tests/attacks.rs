@@ -1,6 +1,6 @@
 //! Attack sets of the leapers, checked through the public API.
 
-use octarine::attacks::knight_attacks;
+use octarine::attacks::{king_attacks, knight_attacks};
 use octarine::types::{BitBoard, Square};
 
 fn sq(name: &str) -> Square {
@@ -53,4 +53,39 @@ fn knight_attacks_are_symmetric_and_total_336() {
         }
     }
     assert_eq!(total, 336);
+}
+
+#[test]
+fn king_in_the_center_has_eight_targets() {
+    let expected = board(&["c3", "c4", "c5", "d3", "d5", "e3", "e4", "e5"]);
+    assert_eq!(king_attacks(sq("d4")), expected);
+}
+
+#[test]
+fn king_in_the_corners_has_three_targets() {
+    assert_eq!(king_attacks(sq("a1")), board(&["a2", "b1", "b2"]));
+    assert_eq!(king_attacks(sq("h1")), board(&["g1", "g2", "h2"]));
+    assert_eq!(king_attacks(sq("a8")), board(&["a7", "b7", "b8"]));
+    assert_eq!(king_attacks(sq("h8")), board(&["g7", "g8", "h7"]));
+}
+
+#[test]
+fn king_does_not_wrap_around_the_edges() {
+    let left_edge = board(&["a3", "a5", "b3", "b4", "b5"]);
+    assert_eq!(king_attacks(sq("a4")), left_edge);
+    let right_edge = board(&["g3", "g4", "g5", "h3", "h5"]);
+    assert_eq!(king_attacks(sq("h4")), right_edge);
+}
+
+#[test]
+fn king_attacks_are_symmetric_and_total_420() {
+    let mut total = 0;
+    for from in all_squares() {
+        for to in all_squares() {
+            let attacked = king_attacks(from).contains(to);
+            assert_eq!(attacked, king_attacks(to).contains(from));
+            total += u32::from(attacked);
+        }
+    }
+    assert_eq!(total, 420);
 }
