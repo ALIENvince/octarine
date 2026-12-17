@@ -95,6 +95,8 @@ impl Square {
 pub struct BitBoard(u64);
 impl BitBoard {
     pub const EMPTY: Self = Self(0u64);
+    pub const RANK_2: Self = Self(0xFF00);
+    pub const RANK_7: Self = Self(0x00FF_0000_0000_0000);
     pub fn set(&mut self, square: Square) {
         let index = square.index();
         let mask = 1u64 << index;
@@ -106,6 +108,16 @@ impl BitBoard {
         let index = square.index();
         let mask = 1u64 << index;
         self.0 & mask != 0
+    }
+
+    #[must_use]
+    pub fn north(self) -> Self {
+        Self(self.0 << 8)
+    }
+
+    #[must_use]
+    pub fn south(self) -> Self {
+        Self(self.0 >> 8)
     }
 }
 

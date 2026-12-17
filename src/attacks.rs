@@ -1,4 +1,4 @@
-use crate::types::{BitBoard, Square};
+use crate::types::{BitBoard, Color, Square};
 use std::sync::LazyLock;
 
 static KNIGHT_TABLE: LazyLock<[BitBoard; 64]> = LazyLock::new(|| leaper_table(KNIGHT_JUMPS));
@@ -48,6 +48,7 @@ fn leaper_attacks(square: Square, jumps: [(i8, i8); 8]) -> BitBoard {
     }
     bb
 }
+
 #[must_use]
 pub fn knight_attacks(square: Square) -> BitBoard {
     KNIGHT_TABLE[square.index()]
@@ -65,4 +66,24 @@ fn leaper_table(jumps: [(i8, i8); 8]) -> [BitBoard; 64] {
         table[square.index()] = leaper_attacks(square, jumps);
     }
     table
+}
+
+#[must_use]
+pub fn single_pushes(pawns: BitBoard, empty: BitBoard, color: Color) -> BitBoard {
+    match color {
+        Color::White => pawns.north() & empty,
+        Color::Black => pawns.south() & empty,
+    }
+}
+
+#[must_use]
+pub fn double_pushes(pawns: BitBoard, empty: BitBoard, color: Color) -> BitBoard {
+    match color {
+        Color::White => {
+            single_pushes(pawns & BitBoard::RANK_2, empty, Color::White).north() & empty
+        }
+        Color::Black => {
+            single_pushes(pawns & BitBoard::RANK_7, empty, Color::Black).south() & empty
+        }
+    }
 }
