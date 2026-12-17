@@ -97,6 +97,8 @@ impl BitBoard {
     pub const EMPTY: Self = Self(0u64);
     pub const RANK_2: Self = Self(0xFF00);
     pub const RANK_7: Self = Self(0x00FF_0000_0000_0000);
+    pub const FILE_A: Self = Self(0x0101_0101_0101_0101);
+    pub const FILE_H: Self = Self(0x8080_8080_8080_8080);
     pub fn set(&mut self, square: Square) {
         let index = square.index();
         let mask = 1u64 << index;
@@ -118,6 +120,23 @@ impl BitBoard {
     #[must_use]
     pub fn south(self) -> Self {
         Self(self.0 >> 8)
+    }
+
+    #[must_use]
+    pub fn north_east(self) -> Self {
+        Self((self & !BitBoard::FILE_H).0 << 9)
+    }
+    #[must_use]
+    pub fn north_west(self) -> Self {
+        Self((self & !BitBoard::FILE_A).0 << 7)
+    }
+    #[must_use]
+    pub fn south_east(self) -> Self {
+        Self((self & !BitBoard::FILE_H).0 >> 7)
+    }
+    #[must_use]
+    pub fn south_west(self) -> Self {
+        Self((self & !BitBoard::FILE_A).0 >> 9)
     }
 }
 

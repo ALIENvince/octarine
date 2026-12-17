@@ -38,3 +38,45 @@ fn bits_leaving_the_board_disappear() {
     assert_eq!(bb(&["a8", "e8", "h8"]).north(), BitBoard::EMPTY);
     assert_eq!(bb(&["a1", "e1", "h1"]).south(), BitBoard::EMPTY);
 }
+
+/// Checks a diagonal shift on all 64 squares: each bit moves by
+/// (`file_step`, `rank_step`), or disappears if that leaves the board.
+fn check_diagonal(shift: fn(BitBoard) -> BitBoard, file_step: i8, rank_step: i8) {
+    for file in 0..8i8 {
+        for rank in 0..8i8 {
+            let mut from = BitBoard::EMPTY;
+            from.set(Square::new(file.cast_unsigned(), rank.cast_unsigned()));
+
+            let (to_file, to_rank) = (file + file_step, rank + rank_step);
+            let mut expected = BitBoard::EMPTY;
+            if (0..8).contains(&to_file) && (0..8).contains(&to_rank) {
+                expected.set(Square::new(
+                    to_file.cast_unsigned(),
+                    to_rank.cast_unsigned(),
+                ));
+            }
+
+            assert_eq!(shift(from), expected, "from file {file}, rank {rank}");
+        }
+    }
+}
+
+#[test]
+fn north_east_moves_up_right_without_wrapping() {
+    check_diagonal(BitBoard::north_east, 1, 1);
+}
+
+#[test]
+fn north_west_moves_up_left_without_wrapping() {
+    check_diagonal(BitBoard::north_west, -1, 1);
+}
+
+#[test]
+fn south_east_moves_down_right_without_wrapping() {
+    check_diagonal(BitBoard::south_east, 1, -1);
+}
+
+#[test]
+fn south_west_moves_down_left_without_wrapping() {
+    check_diagonal(BitBoard::south_west, -1, -1);
+}
