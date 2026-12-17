@@ -143,3 +143,16 @@ fn captures_do_not_wrap_around_the_board() {
     let (west, east) = pawn_captures(pawns, !pawns, Color::Black);
     assert_eq!((west, east), (bb(&["g3"]), bb(&["b3"])));
 }
+
+#[test]
+fn en_passant_is_a_capture_onto_the_en_passant_square() {
+    // Black just played d7-d5: c5 and e5 can both capture onto d6.
+    let white = bb(&["a5", "c5", "e5"]);
+    let (west, east) = pawn_captures(white, bb(&["d6"]), Color::White);
+    assert_eq!((west, east), (bb(&["d6"]), bb(&["d6"])));
+
+    // White just played e2-e4: only d4 can capture onto e3.
+    let black = bb(&["d4", "h4"]);
+    let (west, east) = pawn_captures(black, bb(&["e3"]), Color::Black);
+    assert_eq!((west, east), (BitBoard::EMPTY, bb(&["e3"])));
+}
