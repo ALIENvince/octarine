@@ -1,6 +1,6 @@
 //! Tests for pawn move generation.
 
-use octarine::attacks::{double_pushes, single_pushes};
+use octarine::attacks::{double_pushes, pawn_captures, single_pushes};
 use octarine::types::{BitBoard, Color, Square};
 
 /// Builds a bitboard from square names, e.g. `bb(&["a2", "e4"])`.
@@ -90,4 +90,56 @@ fn double_pushes_only_from_the_starting_rank() {
 
     let black = bb(&["b7", "d6", "f2"]);
     assert_eq!(double_pushes(black, !black, Color::Black), bb(&["b5"]));
+}
+
+#[test]
+fn captures_are_split_west_then_east() {
+    let white = bb(&["a4", "c4", "e4"]);
+    let black = bb(&["b5", "d5"]);
+
+    let (west, east) = pawn_captures(white, black, Color::White);
+    assert_eq!(west, bb(&["b5", "d5"]), "white west");
+    assert_eq!(east, bb(&["b5", "d5"]), "white east");
+
+    // b5 can take both ways, d5 too: a4/c4 and c4/e4.
+    let (west, east) = pawn_captures(black, white, Color::Black);
+    assert_eq!(west, bb(&["a4", "c4"]), "black west");
+    assert_eq!(east, bb(&["c4", "e4"]), "black east");
+}
+
+#[test]
+fn west_always_means_towards_the_a_file() {
+    let pawn = bb(&["e4"]);
+
+    let (west, east) = pawn_captures(pawn, bb(&["d5", "d3"]), Color::White);
+    assert_eq!((west, east), (bb(&["d5"]), BitBoard::EMPTY));
+
+    let (west, east) = pawn_captures(pawn, bb(&["d5", "d3"]), Color::Black);
+    assert_eq!((west, east), (bb(&["d3"]), BitBoard::EMPTY));
+}
+
+#[test]
+fn captures_need_an_enemy_on_the_diagonal() {
+    // Enemies in front, beside and behind cannot be captured.
+    let pawn = bb(&["e4"]);
+    let none = (BitBoard::EMPTY, BitBoard::EMPTY);
+    assert_eq!(
+        pawn_captures(pawn, bb(&["e5", "d4", "f4", "d3", "f3"]), Color::White),
+        none
+    );
+    assert_eq!(
+        pawn_captures(pawn, bb(&["e3", "d4", "f4", "d5", "f5"]), Color::Black),
+        none
+    );
+}
+
+#[test]
+fn captures_do_not_wrap_around_the_board() {
+    let pawns = bb(&["a4", "h4"]);
+    // Enemies everywhere else: only b5/g5 (or b3/g3) are reachable.
+    let (west, east) = pawn_captures(pawns, !pawns, Color::White);
+    assert_eq!((west, east), (bb(&["g5"]), bb(&["b5"])));
+
+    let (west, east) = pawn_captures(pawns, !pawns, Color::Black);
+    assert_eq!((west, east), (bb(&["g3"]), bb(&["b3"])));
 }

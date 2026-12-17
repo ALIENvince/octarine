@@ -87,3 +87,12 @@ pub fn double_pushes(pawns: BitBoard, empty: BitBoard, color: Color) -> BitBoard
         }
     }
 }
+
+/// Pawn capture is return is (west, east)
+#[must_use]
+pub fn pawn_captures(pawns: BitBoard, enemies: BitBoard, color: Color) -> (BitBoard, BitBoard) {
+    match color {
+        Color::White => (pawns.north_west() & enemies, pawns.north_east() & enemies),
+        Color::Black => (pawns.south_west() & enemies, pawns.south_east() & enemies),
+    }
+}
