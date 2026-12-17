@@ -138,6 +138,17 @@ impl BitBoard {
     pub fn south_west(self) -> Self {
         Self((self & !BitBoard::FILE_A).0 >> 9)
     }
+    /// Removes the lowest set bit and returns its square, or `None` if empty.
+    pub fn pop_lowest(&mut self) -> Option<Square> {
+        if self.0 == 0u64 {
+            return None;
+        }
+        let save = self.0;
+        self.0 &= self.0 - 1;
+        Some(Square::from_index(
+            u8::try_from(save.trailing_zeros()).ok()?,
+        ))
+    }
 }
 
 impl BitAnd for BitBoard {
