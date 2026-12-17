@@ -80,3 +80,39 @@ fn south_east_moves_down_right_without_wrapping() {
 fn south_west_moves_down_left_without_wrapping() {
     check_diagonal(BitBoard::south_west, -1, -1);
 }
+
+#[test]
+fn pop_lowest_on_empty_returns_none() {
+    let mut board = BitBoard::EMPTY;
+    assert_eq!(board.pop_lowest(), None);
+    assert_eq!(board, BitBoard::EMPTY);
+}
+
+#[test]
+fn pop_lowest_returns_squares_in_increasing_order() {
+    let mut board = bb(&["e4", "b2", "h8", "a1"]);
+    let expected = ["a1", "b2", "e4", "h8"];
+    for name in expected {
+        let square = Square::from_square_name(name).expect("valid square name");
+        assert_eq!(board.pop_lowest(), Some(square), "expected {name}");
+    }
+    assert_eq!(board.pop_lowest(), None);
+}
+
+#[test]
+fn pop_lowest_removes_only_the_returned_square() {
+    let mut board = bb(&["c3", "f6"]);
+    board.pop_lowest();
+    assert_eq!(board, bb(&["f6"]));
+}
+
+#[test]
+fn pop_lowest_visits_every_square_once() {
+    let mut board = !BitBoard::EMPTY;
+    let mut count = 0;
+    while let Some(square) = board.pop_lowest() {
+        assert_eq!(square.index(), count);
+        count += 1;
+    }
+    assert_eq!(count, 64);
+}
