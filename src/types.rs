@@ -89,6 +89,78 @@ impl Square {
     pub fn index(self) -> usize {
         usize::from(self.0)
     }
+
+    #[must_use]
+    pub fn north_east(self) -> Self {
+        debug_assert!(
+            self.rank() < 7 && self.file() < 7,
+            "north_east() off the board from {}",
+            self.name()
+        );
+        Square::from_index(self.0 + 9)
+    }
+
+    #[must_use]
+    pub fn east(self) -> Self {
+        debug_assert!(self.file() < 7, "east() off the board from {}", self.name());
+        Square::from_index(self.0 + 1)
+    }
+
+    #[must_use]
+    pub fn south_east(self) -> Self {
+        debug_assert!(
+            self.rank() > 0 && self.file() < 7,
+            "south_east() off the board from {}",
+            self.name()
+        );
+        Square::from_index(self.0 - 7)
+    }
+
+    #[must_use]
+    pub fn south(self) -> Self {
+        debug_assert!(
+            self.rank() > 0,
+            "south() off the board from {}",
+            self.name()
+        );
+        Square::from_index(self.0 - 8)
+    }
+
+    #[must_use]
+    pub fn south_west(self) -> Self {
+        debug_assert!(
+            self.rank() > 0 && self.file() > 0,
+            "south_west() off the board from {}",
+            self.name()
+        );
+        Square::from_index(self.0 - 9)
+    }
+
+    #[must_use]
+    pub fn west(self) -> Self {
+        debug_assert!(self.file() > 0, "west() off the board from {}", self.name());
+        Square::from_index(self.0 - 1)
+    }
+
+    #[must_use]
+    pub fn north_west(self) -> Self {
+        debug_assert!(
+            self.rank() < 7 && self.file() > 0,
+            "north_west() off the board from {}",
+            self.name()
+        );
+        Square::from_index(self.0 + 7)
+    }
+
+    #[must_use]
+    pub fn north(self) -> Self {
+        debug_assert!(
+            self.rank() < 7,
+            "north() off the board from {}",
+            self.name()
+        );
+        Square::from_index(self.0 + 8)
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
