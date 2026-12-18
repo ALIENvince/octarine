@@ -83,7 +83,8 @@ Reprise de la feuille de route du cours 0, §9, avec l'avancement.
 | 5 | Glisseurs par rayons | à écrire | ⬜ |
 | 6 | Détection d'attaque + roque | cours 0, §5.3 | ⬜ |
 | 7 | Copy-make + légalité + `perft` | cours 0, §6 et §7 | ⬜ |
-| 8 | Recherche, évaluation, UCI | — | plus tard |
+| 8 | Optimisation mesurée (benchmark perft, magic bitboards, `Move` compact…) | à écrire | ⬜ |
+| 9 | Recherche, évaluation, UCI | — | plus tard |
 
 **Prochaine brique :** créer `movegen.rs` et y transformer les bitboards des pions, du cavalier et du roi en `Move`.
 
@@ -102,6 +103,9 @@ Reprise de la feuille de route du cours 0, §9, avec l'avancement.
 | Fonctions d'`attacks.rs` | reçoivent des bitboards (`empty`, `targets`), pas une `Position` | testables sans FEN |
 | Captures de pions | deux bitboards `(west, east)` | deux pions peuvent prendre sur la même case |
 | En passant | second appel à `pawn_captures` avec la seule case en passant | le coup doit rester distinct (pion retiré ailleurs) |
+| Pas d'une case (`Square::north`, `east`…) | retourne un `Square` ; l'appelant garantit qu'on reste sur l'échiquier ; `debug_assert!` sur `rank()`/`file()` de la case de départ, avant le calcul | code chaud de `movegen` (on défait des coups valides) ; le filet attrape les bugs en debug, coût nul en release ; une version vérifiée (`Option`) viendra si un appelant en a besoin, comme `safe_destination` chez Stockfish |
+| Point d'entrée de `movegen` | `pub fn generate_moves(pos: &Position) -> Vec<Move>` | idiomatique : une fonction qui produit une valeur la retourne. Coût connu : une allocation sur le tas par nœud de perft. Un `&mut Vec` ne l'évite que s'il est réutilisé (un buffer par profondeur) ; la vraie solution est `MoveList` sur la pile (façon Stockfish), retournée par valeur. À faire après un perft juste, chiffres à l'appui |
+| Générateurs de coups (internes) | `fn xxx_moves(pos: &Position, moves: &mut Vec<Move>)` : une seule liste, créée par `generate_moves` et remplie par chaque générateur | pas d'allocation par générateur ; mutation visible dans la signature (`&mut`) |
 | Coup | struct `Move` + enum `MoveKind` | lisible ; le `u16` compact viendra si les mesures le justifient |
 | Jouer un coup | copy-make (prévu) | `Position` est `Copy`, annuler = jeter la copie |
 | Légalité | pseudo-légal, puis filtre après le coup | simple et juste ; on optimisera quand perft sera bon |

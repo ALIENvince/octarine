@@ -223,7 +223,8 @@ Les 6 positions de `tests/perft.rs` sont choisies pour couvrir tous les cas limi
 | 5 | Glisseurs par rayons | Tests ciblés |
 | 6 | Détection d'attaque + roque | Tests ciblés |
 | 7 | Make (copy-make) + filtre de légalité + `perft` | `cargo test` ✅, puis `cargo perft` ✅ |
-| 8 | *Plus tard* : recherche (negamax, alpha-bêta), évaluation, magic bitboards, UCI | |
+| 8 | Optimisation **mesurée** : benchmark de perft (nœuds/s), puis magic bitboards, `Move` compact (`u16`), génération légale directe… une piste à la fois | `cargo perft` reste ✅, nœuds/s en hausse |
+| 9 | *Plus tard* : recherche (negamax, alpha-bêta), évaluation, UCI | |
 
 ---
 
