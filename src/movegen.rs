@@ -69,4 +69,16 @@ fn pawn_moves(pos: &Position, moves: &mut Vec<Move>) {
 
     add_pawn_moves(MoveKind::Normal, west_step, west, moves);
     add_pawn_moves(MoveKind::Normal, east_step, east, moves);
+
+    if let Some(sq) = pos.en_passant() {
+        let mut target = BitBoard::EMPTY;
+        target.set(sq);
+        let (ep_west, ep_east) = pawn_captures(
+            pos.pieces(pos.side_to_move(), Piece::Pawn),
+            target,
+            pos.side_to_move(),
+        );
+        add_pawn_moves(MoveKind::EnPassant, west_step, ep_west, moves);
+        add_pawn_moves(MoveKind::EnPassant, east_step, ep_east, moves);
+    }
 }

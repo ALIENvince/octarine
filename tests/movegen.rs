@@ -143,3 +143,41 @@ fn blocked_pawn_on_the_seventh_rank_does_not_promote() {
     let fen = "4n3/4P3/8/8/8/k7/8/4K3 w - - 0 1";
     check_moves_from(fen, "e7", &[]);
 }
+
+// --- en passant --------------------------------------------------------------
+
+#[test]
+fn white_pawn_captures_en_passant_to_the_west() {
+    let fen = "4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 1";
+    let expected = [("e6", MoveKind::Normal), ("d6", MoveKind::EnPassant)];
+    check_moves_from(fen, "e5", &expected);
+}
+
+#[test]
+fn white_pawn_captures_en_passant_to_the_east() {
+    let fen = "4k3/8/8/4Pp2/8/8/8/4K3 w - f6 0 1";
+    let expected = [("e6", MoveKind::Normal), ("f6", MoveKind::EnPassant)];
+    check_moves_from(fen, "e5", &expected);
+}
+
+#[test]
+fn black_pawn_captures_en_passant() {
+    let fen = "4k3/8/8/8/3Pp3/8/8/4K3 b - d3 0 1";
+    let expected = [("e3", MoveKind::Normal), ("d3", MoveKind::EnPassant)];
+    check_moves_from(fen, "e4", &expected);
+}
+
+#[test]
+fn two_pawns_can_capture_the_same_pawn_en_passant() {
+    let fen = "4k3/8/8/2PpP3/8/8/8/4K3 w - d6 0 1";
+    let west_pawn = [("c6", MoveKind::Normal), ("d6", MoveKind::EnPassant)];
+    let east_pawn = [("e6", MoveKind::Normal), ("d6", MoveKind::EnPassant)];
+    check_moves_from(fen, "c5", &west_pawn);
+    check_moves_from(fen, "e5", &east_pawn);
+}
+
+#[test]
+fn no_en_passant_without_a_target_square() {
+    let fen = "4k3/8/8/3pP3/8/8/8/4K3 w - - 0 1";
+    check_moves_from(fen, "e5", &[("e6", MoveKind::Normal)]);
+}
