@@ -67,3 +67,46 @@ fn only_the_side_to_move_plays() {
     check_moves_from(START, "e7", &[]);
     check_moves_from(START_BLACK, "e2", &[]);
 }
+
+// --- captures ----------------------------------------------------------------
+
+#[test]
+fn white_pawn_captures_on_both_sides() {
+    let fen = "4k3/8/8/3n1n2/4P3/8/8/4K3 w - - 0 1";
+    let expected = [
+        ("e5", MoveKind::Normal),
+        ("d5", MoveKind::Normal),
+        ("f5", MoveKind::Normal),
+    ];
+    check_moves_from(fen, "e4", &expected);
+}
+
+#[test]
+fn black_pawn_captures_on_both_sides() {
+    let fen = "4k3/8/8/4p3/3N1N2/8/8/4K3 b - - 0 1";
+    let expected = [
+        ("e4", MoveKind::Normal),
+        ("d4", MoveKind::Normal),
+        ("f4", MoveKind::Normal),
+    ];
+    check_moves_from(fen, "e5", &expected);
+}
+
+#[test]
+fn pawn_does_not_capture_its_own_pieces() {
+    let fen = "4k3/8/8/3N1N2/4P3/8/8/4K3 w - - 0 1";
+    check_moves_from(fen, "e4", &[("e5", MoveKind::Normal)]);
+}
+
+#[test]
+fn blocked_pawn_still_captures() {
+    let fen = "4k3/8/8/3nn3/4P3/8/8/4K3 w - - 0 1";
+    check_moves_from(fen, "e4", &[("d5", MoveKind::Normal)]);
+}
+
+#[test]
+fn edge_pawns_capture_on_one_side_without_wrapping() {
+    let fen = "4k3/8/8/nn4nn/P6P/8/8/4K3 w - - 0 1";
+    check_moves_from(fen, "a4", &[("b5", MoveKind::Normal)]);
+    check_moves_from(fen, "h4", &[("g5", MoveKind::Normal)]);
+}

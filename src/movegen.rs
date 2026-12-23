@@ -1,7 +1,9 @@
-use crate::attacks::{double_pushes, single_pushes};
+use crate::attacks::{double_pushes, pawn_captures, single_pushes};
 use crate::moves::{Move, MoveKind};
 use crate::position::Position;
 use crate::types::{BitBoard, Color, Piece, Square};
+
+type Step = fn(Square) -> Square;
 
 #[must_use]
 pub fn generate_moves(pos: &Position) -> Vec<Move> {
@@ -26,7 +28,7 @@ fn add_pawn_moves(
 }
 
 fn pawn_moves(pos: &Position, moves: &mut Vec<Move>) {
-    let step: fn(Square) -> Square = match pos.side_to_move() {
+    let step: Step = match pos.side_to_move() {
         Color::White => Square::south,
         Color::Black => Square::north,
     };
@@ -43,4 +45,18 @@ fn pawn_moves(pos: &Position, moves: &mut Vec<Move>) {
         pos.side_to_move(),
     );
     add_pawn_moves(MoveKind::Double, |s| step(step(s)), doubles, moves);
+
+    let (west, east) = pawn_captures(
+        pos.pieces(pos.side_to_move(), Piece::Pawn),
+        pos.occupied_by(pos.side_to_move().opposite()),
+        pos.side_to_move(),
+    );
+
+    let (west_step, east_step): (Step, Step) = match pos.side_to_move() {
+        Color::White => (Square::south_east, Square::south_west),
+        Color::Black => (Square::north_east, Square::north_west),
+    };
+
+    add_pawn_moves(MoveKind::Normal, west_step, west, moves);
+    add_pawn_moves(MoveKind::Normal, east_step, east, moves);
 }
