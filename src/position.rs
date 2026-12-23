@@ -1,3 +1,4 @@
+use crate::attacks;
 use crate::types::{BitBoard, Color, Piece, Square};
 use std::fmt;
 
@@ -32,6 +33,21 @@ impl Position {
             halfmove: parse_fen_half_move(hm)?,
             fullmove: parse_fen_full_move(fm)?,
         })
+    }
+
+    #[must_use]
+    pub fn is_square_attacked(&self, sq: Square, by: Color) -> bool {
+        let knights = attacks::knight_attacks(sq) & self.pieces(by, Piece::Knight);
+        let king = attacks::king_attacks(sq) & self.pieces(by, Piece::King);
+        let bishops = attacks::bishop_attacks(sq, self.occupied()) & self.pieces(by, Piece::Bishop);
+        let rooks = attacks::rook_attacks(sq, self.occupied()) & self.pieces(by, Piece::Rook);
+        let queens = attacks::queen_attacks(sq, self.occupied()) & self.pieces(by, Piece::Queen);
+        let mut attacked_square = BitBoard::EMPTY;
+        attacked_square.set(sq);
+
+        let (west_pawns, east_pawns) =
+            attacks::pawn_captures(self.pieces(by, Piece::Pawn), attacked_square, by);
+        BitBoard::EMPTY != knights | king | bishops | rooks | queens | west_pawns | east_pawns
     }
 
     #[must_use]
