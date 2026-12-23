@@ -66,21 +66,21 @@ fn pawn_moves(pos: &Position, moves: &mut Vec<Move>) {
         Color::Black => Square::north,
     };
     let singles = single_pushes(
-        pos.pieces(pos.side_to_move(), Piece::Pawn),
+        pos.own_pieces(Piece::Pawn),
         pos.empty_squares(),
         pos.side_to_move(),
     );
     add_pawn_moves(MoveKind::Normal, step, singles, moves);
 
     let doubles = double_pushes(
-        pos.pieces(pos.side_to_move(), Piece::Pawn),
+        pos.own_pieces(Piece::Pawn),
         pos.empty_squares(),
         pos.side_to_move(),
     );
     add_pawn_moves(MoveKind::Double, |s| step(step(s)), doubles, moves);
 
     let (west, east) = pawn_captures(
-        pos.pieces(pos.side_to_move(), Piece::Pawn),
+        pos.own_pieces(Piece::Pawn),
         pos.occupied_by(pos.side_to_move().opposite()),
         pos.side_to_move(),
     );
@@ -96,11 +96,8 @@ fn pawn_moves(pos: &Position, moves: &mut Vec<Move>) {
     if let Some(sq) = pos.en_passant() {
         let mut target = BitBoard::EMPTY;
         target.set(sq);
-        let (ep_west, ep_east) = pawn_captures(
-            pos.pieces(pos.side_to_move(), Piece::Pawn),
-            target,
-            pos.side_to_move(),
-        );
+        let (ep_west, ep_east) =
+            pawn_captures(pos.own_pieces(Piece::Pawn), target, pos.side_to_move());
         add_pawn_moves(MoveKind::EnPassant, west_step, ep_west, moves);
         add_pawn_moves(MoveKind::EnPassant, east_step, ep_east, moves);
     }
@@ -112,7 +109,7 @@ fn piece_moves(
     attacks: impl Fn(Square) -> BitBoard,
     moves: &mut Vec<Move>,
 ) {
-    let mut pieces = pos.pieces(pos.side_to_move(), piece);
+    let mut pieces = pos.own_pieces(piece);
     while let Some(from) = pieces.pop_lowest() {
         let mut targets = attacks(from) & !pos.occupied_by(pos.side_to_move());
         while let Some(to) = targets.pop_lowest() {

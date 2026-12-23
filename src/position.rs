@@ -56,6 +56,11 @@ impl Position {
     }
 
     #[must_use]
+    pub fn own_pieces(&self, piece: Piece) -> BitBoard {
+        self.pieces[self.side_to_move() as usize][piece as usize]
+    }
+
+    #[must_use]
     pub fn side_to_move(&self) -> Color {
         self.side_to_move
     }
