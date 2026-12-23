@@ -343,6 +343,52 @@ fn only_the_side_to_move_castles() {
     check_castles(&format!("{board} b Kk - 0 1"), &[("e8", "g8")]);
 }
 
+#[test]
+fn both_colors_castle_queenside() {
+    check_castles("4k3/8/8/8/8/8/8/R3K3 w Q - 0 1", &[("e1", "c1")]);
+    check_castles("r3k3/8/8/8/8/8/8/4K3 b q - 0 1", &[("e8", "c8")]);
+}
+
+#[test]
+fn queenside_needs_the_right() {
+    // Only the other rights are left.
+    check_castles("4k3/8/8/8/8/8/8/R3K3 w kq - 0 1", &[]);
+    check_castles("r3k3/8/8/8/8/8/8/4K3 b KQ - 0 1", &[]);
+}
+
+#[test]
+fn queenside_needs_three_empty_squares() {
+    for rank in ["RN2K3", "R1B1K3", "R2QK3"] {
+        let fen = format!("4k3/8/8/8/8/8/8/{rank} w Q - 0 1");
+        check_castles(&fen, &[]);
+    }
+}
+
+#[test]
+fn queenside_needs_safe_king_squares() {
+    // A black rook on the c, d or e file: landing, crossing, in check.
+    for rank in ["2r5", "3r4", "4r3"] {
+        let fen = format!("7k/8/8/{rank}/8/8/8/R3K3 w Q - 0 1");
+        check_castles(&fen, &[]);
+    }
+}
+
+/// The king never steps on b1: an attack there does not matter.
+#[test]
+fn queenside_allows_an_attacked_b_file() {
+    let fen = "7k/8/8/1r6/8/8/8/R3K3 w Q - 0 1";
+    check_castles(fen, &[("e1", "c1")]);
+}
+
+/// One side being impossible must not prevent the other one.
+#[test]
+fn sides_are_independent() {
+    let both = [("e1", "g1"), ("e1", "c1")];
+    check_castles("4k3/8/8/8/8/8/8/R3K2R w KQ - 0 1", &both);
+    check_castles("4k3/8/8/8/8/8/8/R3KB1R w KQ - 0 1", &[("e1", "c1")]);
+    check_castles("4k3/8/8/8/8/8/8/RN2K2R w KQ - 0 1", &[("e1", "g1")]);
+}
+
 // --- whole position ----------------------------------------------------------
 
 /// Sliders are all blocked here, so this already matches perft(1).
@@ -361,4 +407,13 @@ fn position_6_has_forty_six_moves() {
     let fen = "r4rk1/1pp1qppp/p1np1n2/2b1p1B1/2B1P1b1/P1NP1N2/1PP1QPPP/R4RK1 w - - 0 10";
     let pos = Position::from_fen(fen).expect("valid FEN");
     assert_eq!(generate_moves(&pos).len(), 46);
+}
+
+/// Kiwipete: both castles are possible, and every pseudo-legal move is legal,
+/// so the total matches perft(1).
+#[test]
+fn kiwipete_has_forty_eight_moves() {
+    let fen = "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1";
+    let pos = Position::from_fen(fen).expect("valid FEN");
+    assert_eq!(generate_moves(&pos).len(), 48);
 }

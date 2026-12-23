@@ -6,6 +6,7 @@ use crate::moves::{Move, MoveKind};
 use crate::position::Position;
 use crate::types::{BitBoard, CastleSide, Color, Piece, Square};
 
+const KING_FILE: u8 = 4; // e file
 type Step = fn(Square) -> Square;
 
 #[must_use]
@@ -32,7 +33,8 @@ pub fn generate_moves(pos: &Position) -> Vec<Move> {
         |s| queen_attacks(s, pos.occupied()),
         &mut moves,
     );
-    castle_moves(pos, &mut moves);
+    castle_moves(pos, &mut moves, CastleSide::King);
+    castle_moves(pos, &mut moves, CastleSide::Queen);
     moves
 }
 
@@ -123,34 +125,35 @@ fn piece_moves(
     }
 }
 
-fn castle_moves(pos: &Position, moves: &mut Vec<Move>) {
+fn castle_moves(pos: &Position, moves: &mut Vec<Move>, side: CastleSide) {
+    let (empty_files, safe_files, to_file): (&[u8], &[u8], u8) = match side {
+        CastleSide::King => (&[5, 6], &[4, 5, 6], 6),
+        CastleSide::Queen => (&[1, 2, 3], &[2, 3, 4], 2),
+    };
     let color = pos.side_to_move();
     let rank = match color {
         Color::White => 0,
         Color::Black => 7,
     };
-    if !pos.can_castle(pos.side_to_move(), CastleSide::King) {
+    if !pos.can_castle(color, side) {
         return;
     }
-    let must_be_empty = [Square::new(5, rank), Square::new(6, rank)];
     let empty = pos.empty_squares();
-    if !must_be_empty.iter().all(|&sq| empty.contains(sq)) {
+    if !empty_files
+        .iter()
+        .all(|&file| empty.contains(Square::new(file, rank)))
+    {
         return;
     }
-    let must_not_be_attacked = [
-        Square::new(4, rank),
-        Square::new(5, rank),
-        Square::new(6, rank),
-    ];
-    if must_not_be_attacked
+    if safe_files
         .iter()
-        .any(|&sq| pos.is_square_attacked(sq, pos.side_to_move().opposite()))
+        .any(|&file| pos.is_square_attacked(Square::new(file, rank), color.opposite()))
     {
         return;
     }
     moves.push(Move {
-        from: Square::new(4, rank),
-        to: Square::new(6, rank),
+        from: Square::new(KING_FILE, rank),
+        to: Square::new(to_file, rank),
         kind: MoveKind::Castle,
     });
 }
