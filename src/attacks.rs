@@ -74,6 +74,20 @@ pub fn rook_attacks(square: Square, occupied: BitBoard) -> BitBoard {
 }
 
 #[must_use]
+pub fn bishop_attacks(square: Square, occupied: BitBoard) -> BitBoard {
+    let north_east = ray_attacks(square, (1, 1), occupied);
+    let north_west = ray_attacks(square, (-1, 1), occupied);
+    let south_east = ray_attacks(square, (1, -1), occupied);
+    let south_west = ray_attacks(square, (-1, -1), occupied);
+    north_east | north_west | south_east | south_west
+}
+
+#[must_use]
+pub fn queen_attacks(square: Square, occupied: BitBoard) -> BitBoard {
+    rook_attacks(square, occupied) | bishop_attacks(square, occupied)
+}
+
+#[must_use]
 pub fn knight_attacks(square: Square) -> BitBoard {
     KNIGHT_TABLE[square.index()]
 }

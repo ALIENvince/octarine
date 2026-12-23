@@ -1,6 +1,8 @@
 //! Attack sets of the leapers and sliders, checked through the public API.
 
-use octarine::attacks::{king_attacks, knight_attacks, rook_attacks};
+use octarine::attacks::{
+    bishop_attacks, king_attacks, knight_attacks, queen_attacks, rook_attacks,
+};
 use octarine::types::{BitBoard, Square};
 
 fn sq(name: &str) -> Square {
@@ -120,4 +122,58 @@ fn rook_stops_on_the_first_blocker_and_includes_it() {
 fn surrounded_rook_only_attacks_its_neighbours() {
     let around = ["d5", "d3", "e4", "c4"];
     check_rook("d4", &["d4", "d5", "d3", "e4", "c4"], &around);
+}
+
+// --- bishop ------------------------------------------------------------------
+
+fn check_bishop(from: &str, occupied: &[&str], expected: &[&str]) {
+    assert_eq!(bishop_attacks(sq(from), board(occupied)), board(expected));
+}
+
+#[test]
+fn bishop_on_an_empty_board() {
+    let center = [
+        "e5", "f6", "g7", "h8", "c5", "b6", "a7", "e3", "f2", "g1", "c3", "b2", "a1",
+    ];
+    check_bishop("d4", &["d4"], &center);
+    let corner = ["b2", "c3", "d4", "e5", "f6", "g7", "h8"];
+    check_bishop("a1", &["a1"], &corner);
+    // The a-file catches a wrap-around to the h-file.
+    let edge = ["b5", "c6", "d7", "e8", "b3", "c2", "d1"];
+    check_bishop("a4", &["a4"], &edge);
+}
+
+#[test]
+fn bishop_stops_on_the_first_blocker_and_includes_it() {
+    let expected = ["e5", "f6", "c5", "b6", "a7", "e3", "f2", "g1", "c3", "b2"];
+    // d5 is adjacent but not on a diagonal: it must not block anything.
+    check_bishop("d4", &["d4", "d5", "f6", "h8", "b2"], &expected);
+}
+
+// --- queen -------------------------------------------------------------------
+
+#[test]
+fn queen_is_blocked_on_lines_and_diagonals() {
+    let expected = [
+        "d5", "d6", "d3", "d2", "d1", "e4", "f4", "c4", "b4", "a4", // lines
+        "e5", "f6", "c5", "b6", "a7", "e3", "f2", "g1", "c3", "b2", "a1", // diagonals
+    ];
+    let occupied = board(&["d4", "d6", "f4", "f6"]);
+    assert_eq!(queen_attacks(sq("d4"), occupied), board(&expected));
+}
+
+/// Known totals over the 64 squares of an empty board.
+#[test]
+fn slider_totals_on_an_empty_board() {
+    let total = |attacks: fn(Square, BitBoard) -> BitBoard| -> usize {
+        (0..64)
+            .map(|index| {
+                let mut targets = attacks(Square::from_index(index), BitBoard::EMPTY);
+                std::iter::from_fn(|| targets.pop_lowest()).count()
+            })
+            .sum()
+    };
+    assert_eq!(total(rook_attacks), 896);
+    assert_eq!(total(bishop_attacks), 560);
+    assert_eq!(total(queen_attacks), 1456);
 }
