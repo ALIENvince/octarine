@@ -124,18 +124,24 @@ fn piece_moves(
 }
 
 fn castle_moves(pos: &Position, moves: &mut Vec<Move>) {
-    if pos.side_to_move() != Color::White {
-        return;
-    }
+    let color = pos.side_to_move();
+    let rank = match color {
+        Color::White => 0,
+        Color::Black => 7,
+    };
     if !pos.can_castle(pos.side_to_move(), CastleSide::King) {
         return;
     }
-    let must_be_empty = [Square::new(5, 0), Square::new(6, 0)];
+    let must_be_empty = [Square::new(5, rank), Square::new(6, rank)];
     let empty = pos.empty_squares();
     if !must_be_empty.iter().all(|&sq| empty.contains(sq)) {
         return;
     }
-    let must_not_be_attacked = [Square::new(4, 0), Square::new(5, 0), Square::new(6, 0)];
+    let must_not_be_attacked = [
+        Square::new(4, rank),
+        Square::new(5, rank),
+        Square::new(6, rank),
+    ];
     if must_not_be_attacked
         .iter()
         .any(|&sq| pos.is_square_attacked(sq, pos.side_to_move().opposite()))
@@ -143,8 +149,8 @@ fn castle_moves(pos: &Position, moves: &mut Vec<Move>) {
         return;
     }
     moves.push(Move {
-        from: Square::new(4, 0),
-        to: Square::new(6, 0),
+        from: Square::new(4, rank),
+        to: Square::new(6, rank),
         kind: MoveKind::Castle,
     });
 }

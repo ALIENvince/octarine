@@ -309,6 +309,40 @@ fn white_kingside_allows_an_attacked_rook() {
     check_castles("k7/8/8/7r/8/8/8/4K2R w K - 0 1", &[("e1", "g1")]);
 }
 
+#[test]
+fn black_castles_kingside() {
+    check_castles("4k2r/8/8/8/8/8/8/4K3 b k - 0 1", &[("e8", "g8")]);
+}
+
+#[test]
+fn black_kingside_needs_the_right() {
+    // White still has its right: it must not be used for Black.
+    check_castles("4k2r/8/8/8/8/8/8/4K2R b K - 0 1", &[]);
+}
+
+#[test]
+fn black_kingside_needs_empty_squares() {
+    for rank in ["4kb1r", "4k1nr", "4kN1r", "4k1Nr"] {
+        let fen = format!("{rank}/8/8/8/8/8/8/4K3 b k - 0 1");
+        check_castles(&fen, &[]);
+    }
+}
+
+#[test]
+fn black_kingside_needs_safe_king_squares() {
+    for rank in ["4R3", "5R2", "6R1"] {
+        let fen = format!("4k2r/8/8/8/{rank}/8/8/K7 b k - 0 1");
+        check_castles(&fen, &[]);
+    }
+}
+
+#[test]
+fn only_the_side_to_move_castles() {
+    let board = "4k2r/8/8/8/8/8/8/4K2R";
+    check_castles(&format!("{board} w Kk - 0 1"), &[("e1", "g1")]);
+    check_castles(&format!("{board} b Kk - 0 1"), &[("e8", "g8")]);
+}
+
 // --- whole position ----------------------------------------------------------
 
 /// Sliders are all blocked here, so this already matches perft(1).
