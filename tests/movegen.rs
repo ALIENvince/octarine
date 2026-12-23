@@ -257,6 +257,58 @@ fn black_queen_moves_like_a_rook_and_a_bishop() {
     check_moves_from(fen, "d4", &expected);
 }
 
+// --- castling ----------------------------------------------------------------
+
+/// Checks that the castling moves are exactly `expected`, as (from, to) pairs.
+fn check_castles(fen: &str, expected: &[(&str, &str)]) {
+    let pos = Position::from_fen(fen).expect("valid FEN");
+    let found: Vec<(String, String)> = generate_moves(&pos)
+        .into_iter()
+        .filter(|m| m.kind == MoveKind::Castle)
+        .map(|m| (m.from.name(), m.to.name()))
+        .collect();
+
+    assert_eq!(found.len(), expected.len(), "found {found:?} in {fen}");
+    for &(from, to) in expected {
+        let wanted = (from.to_string(), to.to_string());
+        assert!(found.contains(&wanted), "missing {wanted:?} in {fen}");
+    }
+}
+
+#[test]
+fn white_castles_kingside() {
+    check_castles("4k3/8/8/8/8/8/8/4K2R w K - 0 1", &[("e1", "g1")]);
+}
+
+#[test]
+fn white_kingside_needs_the_right() {
+    check_castles("4k3/8/8/8/8/8/8/4K2R w - - 0 1", &[]);
+}
+
+#[test]
+fn white_kingside_needs_empty_squares() {
+    // Own piece, then enemy piece, on f1 then g1. The enemy knights attack
+    // none of e1, f1, g1.
+    for rank in ["4KB1R", "4K1NR", "4Kn1R", "4K1nR"] {
+        let fen = format!("4k3/8/8/8/8/8/8/{rank} w K - 0 1");
+        check_castles(&fen, &[]);
+    }
+}
+
+#[test]
+fn white_kingside_needs_safe_king_squares() {
+    // A black rook on the e, f or g file: in check, crossing, landing.
+    for rank in ["4r3", "5r2", "6r1"] {
+        let fen = format!("k7/8/8/{rank}/8/8/8/4K2R w K - 0 1");
+        check_castles(&fen, &[]);
+    }
+}
+
+#[test]
+fn white_kingside_allows_an_attacked_rook() {
+    check_castles("k7/8/8/7r/8/8/8/4K2R w K - 0 1", &[("e1", "g1")]);
+}
+
 // --- whole position ----------------------------------------------------------
 
 /// Sliders are all blocked here, so this already matches perft(1).

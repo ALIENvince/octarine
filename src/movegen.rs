@@ -4,7 +4,7 @@ use crate::attacks::{
 };
 use crate::moves::{Move, MoveKind};
 use crate::position::Position;
-use crate::types::{BitBoard, Color, Piece, Square};
+use crate::types::{BitBoard, CastleSide, Color, Piece, Square};
 
 type Step = fn(Square) -> Square;
 
@@ -32,6 +32,7 @@ pub fn generate_moves(pos: &Position) -> Vec<Move> {
         |s| queen_attacks(s, pos.occupied()),
         &mut moves,
     );
+    castle_moves(pos, &mut moves);
     moves
 }
 
@@ -120,4 +121,30 @@ fn piece_moves(
             });
         }
     }
+}
+
+fn castle_moves(pos: &Position, moves: &mut Vec<Move>) {
+    if pos.side_to_move() != Color::White {
+        return;
+    }
+    if !pos.can_castle(pos.side_to_move(), CastleSide::King) {
+        return;
+    }
+    let must_be_empty = [Square::new(5, 0), Square::new(6, 0)];
+    let empty = pos.empty_squares();
+    if !must_be_empty.iter().all(|&sq| empty.contains(sq)) {
+        return;
+    }
+    let must_not_be_attacked = [Square::new(4, 0), Square::new(5, 0), Square::new(6, 0)];
+    if must_not_be_attacked
+        .iter()
+        .any(|&sq| pos.is_square_attacked(sq, pos.side_to_move().opposite()))
+    {
+        return;
+    }
+    moves.push(Move {
+        from: Square::new(4, 0),
+        to: Square::new(6, 0),
+        kind: MoveKind::Castle,
+    });
 }

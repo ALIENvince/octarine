@@ -1,7 +1,7 @@
 //! Tests for the read-only accessors of `Position`: what `movegen` needs.
 
 use octarine::position::Position;
-use octarine::types::{BitBoard, Color, Piece, Square};
+use octarine::types::{BitBoard, CastleSide, Color, Piece, Square};
 
 const STARTPOS: &str = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 const KIWIPETE: &str = "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1";
@@ -127,5 +127,35 @@ fn occupancy_accessors_are_consistent() {
             BitBoard::EMPTY,
             "a square holds two colors in {fen}"
         );
+    }
+}
+
+// --- can_castle --------------------------------------------------------------
+
+/// All 16 combinations of rights: each letter turns on its own right only.
+#[test]
+fn can_castle_matches_the_fen_field() {
+    let rights = [
+        ('K', Color::White, CastleSide::King),
+        ('Q', Color::White, CastleSide::Queen),
+        ('k', Color::Black, CastleSide::King),
+        ('q', Color::Black, CastleSide::Queen),
+    ];
+    for subset in 0..16 {
+        let mut field: String = (0..4)
+            .filter(|i| subset & (1 << i) != 0)
+            .map(|i| rights[i].0)
+            .collect();
+        if field.is_empty() {
+            field.push('-');
+        }
+        let p = pos(&format!("r3k2r/8/8/8/8/8/8/R3K2R w {field} - 0 1"));
+        for (letter, color, side) in rights {
+            assert_eq!(
+                p.can_castle(color, side),
+                field.contains(letter),
+                "{color:?} {side:?} with rights {field}"
+            );
+        }
     }
 }

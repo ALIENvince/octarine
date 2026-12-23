@@ -17,6 +17,11 @@ impl Color {
         }
     }
 }
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CastleSide {
+    King,
+    Queen,
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Piece {

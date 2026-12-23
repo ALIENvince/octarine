@@ -1,5 +1,5 @@
 use crate::attacks;
-use crate::types::{BitBoard, Color, Piece, Square};
+use crate::types::{BitBoard, CastleSide, Color, Piece, Square};
 use std::fmt;
 
 // Castling rights
@@ -58,6 +58,17 @@ impl Position {
     #[must_use]
     pub fn own_pieces(&self, piece: Piece) -> BitBoard {
         self.pieces[self.side_to_move() as usize][piece as usize]
+    }
+
+    #[must_use]
+    pub fn can_castle(&self, color: Color, side: CastleSide) -> bool {
+        let mask = match (color, side) {
+            (Color::White, CastleSide::King) => WHITE_KINGSIDE,
+            (Color::Black, CastleSide::King) => BLACK_KINGSIDE,
+            (Color::White, CastleSide::Queen) => WHITE_QUEENSIDE,
+            (Color::Black, CastleSide::Queen) => BLACK_QUEENSIDE,
+        };
+        mask & self.castle != 0
     }
 
     #[must_use]
