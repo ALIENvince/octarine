@@ -209,3 +209,35 @@ fn knight_captures_enemies_but_not_its_own_pieces() {
     let fen = "4k3/8/8/8/8/1p6/2P5/N3K3 w - - 0 1";
     check_moves_from(fen, "a1", &normal(&["b3"]));
 }
+
+// --- king --------------------------------------------------------------------
+
+#[test]
+fn king_in_the_center_reaches_eight_squares() {
+    let fen = "k7/8/8/8/4K3/8/8/8 w - - 0 1";
+    let expected = normal(&["e5", "f5", "f4", "f3", "e3", "d3", "d4", "d5"]);
+    check_moves_from(fen, "e4", &expected);
+}
+
+#[test]
+fn king_in_the_corner_does_not_wrap() {
+    let fen = "k7/8/8/8/8/8/8/7K w - - 0 1";
+    check_moves_from(fen, "h1", &normal(&["g1", "g2", "h2"]));
+}
+
+#[test]
+fn king_captures_enemies_but_not_its_own_pieces() {
+    let fen = "K7/8/8/8/8/8/6p1/6Nk b - - 0 1";
+    check_moves_from(fen, "h1", &normal(&["g1", "h2"]));
+}
+
+// --- whole position ----------------------------------------------------------
+
+/// Sliders are all blocked here, so this already matches perft(1).
+#[test]
+fn start_position_has_twenty_moves() {
+    for fen in [START, START_BLACK] {
+        let pos = Position::from_fen(fen).expect("valid FEN");
+        assert_eq!(generate_moves(&pos).len(), 20, "in {fen}");
+    }
+}

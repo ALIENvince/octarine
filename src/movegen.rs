@@ -1,4 +1,4 @@
-use crate::attacks::{double_pushes, knight_attacks, pawn_captures, single_pushes};
+use crate::attacks::{double_pushes, king_attacks, knight_attacks, pawn_captures, single_pushes};
 use crate::moves::{Move, MoveKind};
 use crate::position::Position;
 use crate::types::{BitBoard, Color, Piece, Square};
@@ -9,7 +9,8 @@ type Step = fn(Square) -> Square;
 pub fn generate_moves(pos: &Position) -> Vec<Move> {
     let mut moves = Vec::new();
     pawn_moves(pos, &mut moves);
-    knight_moves(pos, &mut moves);
+    piece_moves(pos, Piece::Knight, knight_attacks, &mut moves);
+    piece_moves(pos, Piece::King, king_attacks, &mut moves);
     moves
 }
 
@@ -84,10 +85,15 @@ fn pawn_moves(pos: &Position, moves: &mut Vec<Move>) {
     }
 }
 
-fn knight_moves(pos: &Position, moves: &mut Vec<Move>) {
-    let mut knights = pos.pieces(pos.side_to_move(), Piece::Knight);
-    while let Some(from) = knights.pop_lowest() {
-        let mut targets = knight_attacks(from) & !pos.occupied_by(pos.side_to_move());
+fn piece_moves(
+    pos: &Position,
+    piece: Piece,
+    attacks: fn(Square) -> BitBoard,
+    moves: &mut Vec<Move>,
+) {
+    let mut pieces = pos.pieces(pos.side_to_move(), piece);
+    while let Some(from) = pieces.pop_lowest() {
+        let mut targets = attacks(from) & !pos.occupied_by(pos.side_to_move());
         while let Some(to) = targets.pop_lowest() {
             moves.push(Move {
                 from,
