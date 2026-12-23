@@ -181,3 +181,31 @@ fn no_en_passant_without_a_target_square() {
     let fen = "4k3/8/8/3pP3/8/8/8/4K3 w - - 0 1";
     check_moves_from(fen, "e5", &[("e6", MoveKind::Normal)]);
 }
+
+// --- knights -----------------------------------------------------------------
+
+/// Pairs every destination square with `MoveKind::Normal`.
+fn normal<'a>(squares: &[&'a str]) -> Vec<(&'a str, MoveKind)> {
+    squares.iter().map(|&to| (to, MoveKind::Normal)).collect()
+}
+
+#[test]
+fn knights_in_the_start_position() {
+    check_moves_from(START, "b1", &normal(&["a3", "c3"]));
+    check_moves_from(START, "g1", &normal(&["f3", "h3"]));
+    check_moves_from(START_BLACK, "b8", &normal(&["a6", "c6"]));
+    check_moves_from(START_BLACK, "g8", &normal(&["f6", "h6"]));
+}
+
+#[test]
+fn knight_in_the_center_reaches_eight_squares() {
+    let fen = "4k3/8/8/8/4N3/8/8/K7 w - - 0 1";
+    let expected = normal(&["f6", "g5", "g3", "f2", "d2", "c3", "c5", "d6"]);
+    check_moves_from(fen, "e4", &expected);
+}
+
+#[test]
+fn knight_captures_enemies_but_not_its_own_pieces() {
+    let fen = "4k3/8/8/8/8/1p6/2P5/N3K3 w - - 0 1";
+    check_moves_from(fen, "a1", &normal(&["b3"]));
+}
