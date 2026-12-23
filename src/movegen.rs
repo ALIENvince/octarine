@@ -19,11 +19,21 @@ fn add_pawn_moves(
     moves: &mut Vec<Move>,
 ) {
     while let Some(to) = targets.pop_lowest() {
-        moves.push(Move {
-            from: step(to),
-            to,
-            kind,
-        });
+        if to.rank() == 0 || to.rank() == 7 {
+            for piece in [Piece::Knight, Piece::Bishop, Piece::Rook, Piece::Queen] {
+                moves.push(Move {
+                    from: step(to),
+                    to,
+                    kind: MoveKind::Promotion(piece),
+                });
+            }
+        } else {
+            moves.push(Move {
+                from: step(to),
+                to,
+                kind,
+            });
+        }
     }
 }
 

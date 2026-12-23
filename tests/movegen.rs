@@ -6,7 +6,7 @@
 use octarine::movegen::generate_moves;
 use octarine::moves::{Move, MoveKind};
 use octarine::position::Position;
-use octarine::types::Square;
+use octarine::types::{Piece, Square};
 
 const START: &str = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 const START_BLACK: &str = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR b KQkq - 0 1";
@@ -109,4 +109,37 @@ fn edge_pawns_capture_on_one_side_without_wrapping() {
     let fen = "4k3/8/8/nn4nn/P6P/8/8/4K3 w - - 0 1";
     check_moves_from(fen, "a4", &[("b5", MoveKind::Normal)]);
     check_moves_from(fen, "h4", &[("g5", MoveKind::Normal)]);
+}
+
+// --- promotions --------------------------------------------------------------
+
+/// The four promotion moves landing on `to`.
+fn promotions(to: &str) -> [(&str, MoveKind); 4] {
+    [Piece::Knight, Piece::Bishop, Piece::Rook, Piece::Queen]
+        .map(|piece| (to, MoveKind::Promotion(piece)))
+}
+
+#[test]
+fn white_pawn_promotes_on_the_last_rank() {
+    let fen = "8/4P3/8/8/8/k7/8/4K3 w - - 0 1";
+    check_moves_from(fen, "e7", &promotions("e8"));
+}
+
+#[test]
+fn black_pawn_promotes_on_the_last_rank() {
+    let fen = "4k3/8/K7/8/8/8/4p3/8 b - - 0 1";
+    check_moves_from(fen, "e2", &promotions("e1"));
+}
+
+#[test]
+fn pawn_promotes_by_pushing_and_by_capturing() {
+    let fen = "3n1n2/4P3/8/8/8/k7/8/4K3 w - - 0 1";
+    let expected = [promotions("d8"), promotions("e8"), promotions("f8")].concat();
+    check_moves_from(fen, "e7", &expected);
+}
+
+#[test]
+fn blocked_pawn_on_the_seventh_rank_does_not_promote() {
+    let fen = "4n3/4P3/8/8/8/k7/8/4K3 w - - 0 1";
+    check_moves_from(fen, "e7", &[]);
 }
