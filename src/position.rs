@@ -34,6 +34,39 @@ impl Position {
         })
     }
 
+    #[must_use]
+    pub fn pieces(&self, color: Color, piece: Piece) -> BitBoard {
+        self.pieces[color as usize][piece as usize]
+    }
+
+    #[must_use]
+    pub fn side_to_move(&self) -> Color {
+        self.side_to_move
+    }
+
+    #[must_use]
+    pub fn en_passant(&self) -> Option<Square> {
+        self.enpassant
+    }
+
+    #[must_use]
+    pub fn occupied_by(&self, color: Color) -> BitBoard {
+        self.pieces[color as usize]
+            .iter()
+            .copied()
+            .fold(BitBoard::EMPTY, |acc, x| acc | x)
+    }
+
+    #[must_use]
+    pub fn occupied(&self) -> BitBoard {
+        self.occupied_by(Color::White) | self.occupied_by(Color::Black)
+    }
+
+    #[must_use]
+    pub fn empty_squares(&self) -> BitBoard {
+        !self.occupied()
+    }
+
     fn rank_to_fen(&self, rank: u8) -> String {
         let mut s = String::new();
         let mut n = 0;
