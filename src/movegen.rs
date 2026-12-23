@@ -1,4 +1,7 @@
-use crate::attacks::{double_pushes, king_attacks, knight_attacks, pawn_captures, single_pushes};
+use crate::attacks::{
+    bishop_attacks, double_pushes, king_attacks, knight_attacks, pawn_captures, queen_attacks,
+    rook_attacks, single_pushes,
+};
 use crate::moves::{Move, MoveKind};
 use crate::position::Position;
 use crate::types::{BitBoard, Color, Piece, Square};
@@ -11,6 +14,24 @@ pub fn generate_moves(pos: &Position) -> Vec<Move> {
     pawn_moves(pos, &mut moves);
     piece_moves(pos, Piece::Knight, knight_attacks, &mut moves);
     piece_moves(pos, Piece::King, king_attacks, &mut moves);
+    piece_moves(
+        pos,
+        Piece::Rook,
+        |s| rook_attacks(s, pos.occupied()),
+        &mut moves,
+    );
+    piece_moves(
+        pos,
+        Piece::Bishop,
+        |s| bishop_attacks(s, pos.occupied()),
+        &mut moves,
+    );
+    piece_moves(
+        pos,
+        Piece::Queen,
+        |s| queen_attacks(s, pos.occupied()),
+        &mut moves,
+    );
     moves
 }
 
@@ -88,7 +109,7 @@ fn pawn_moves(pos: &Position, moves: &mut Vec<Move>) {
 fn piece_moves(
     pos: &Position,
     piece: Piece,
-    attacks: fn(Square) -> BitBoard,
+    attacks: impl Fn(Square) -> BitBoard,
     moves: &mut Vec<Move>,
 ) {
     let mut pieces = pos.pieces(pos.side_to_move(), piece);

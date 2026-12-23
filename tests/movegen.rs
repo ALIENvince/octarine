@@ -1,7 +1,7 @@
 //! Tests for `generate_moves`.
 //!
-//! They look at the moves leaving one square, never at the total count, so
-//! they stay valid when other pieces get their own generator.
+//! Most look at the moves leaving one square; the last ones count every move
+//! of a whole position.
 
 use octarine::movegen::generate_moves;
 use octarine::moves::{Move, MoveKind};
@@ -231,6 +231,32 @@ fn king_captures_enemies_but_not_its_own_pieces() {
     check_moves_from(fen, "h1", &normal(&["g1", "h2"]));
 }
 
+// --- sliders -----------------------------------------------------------------
+
+#[test]
+fn rook_stops_before_its_own_piece_and_on_an_enemy() {
+    let fen = "4k3/8/3P4/8/3R1n2/8/8/7K w - - 0 1";
+    let expected = normal(&["d5", "e4", "f4", "d3", "d2", "d1", "c4", "b4", "a4"]);
+    check_moves_from(fen, "d4", &expected);
+}
+
+#[test]
+fn bishop_stops_before_its_own_piece_and_on_an_enemy() {
+    let fen = "4k3/8/1n3P2/8/3B4/8/8/7K w - - 0 1";
+    let expected = normal(&["e5", "c5", "b6", "e3", "f2", "g1", "c3", "b2", "a1"]);
+    check_moves_from(fen, "d4", &expected);
+}
+
+#[test]
+fn black_queen_moves_like_a_rook_and_a_bishop() {
+    let fen = "4k3/8/1N1p1p2/8/3q1N2/8/8/7K b - - 0 1";
+    let expected = normal(&[
+        "d5", "e4", "f4", "d3", "d2", "d1", "c4", "b4", "a4", // rook part
+        "e5", "c5", "b6", "e3", "f2", "g1", "c3", "b2", "a1", // bishop part
+    ]);
+    check_moves_from(fen, "d4", &expected);
+}
+
 // --- whole position ----------------------------------------------------------
 
 /// Sliders are all blocked here, so this already matches perft(1).
@@ -240,4 +266,13 @@ fn start_position_has_twenty_moves() {
         let pos = Position::from_fen(fen).expect("valid FEN");
         assert_eq!(generate_moves(&pos).len(), 20, "in {fen}");
     }
+}
+
+/// chessprogramming.org position 6: no castling, and no pseudo-legal move
+/// leaves the king in check, so the total matches perft(1).
+#[test]
+fn position_6_has_forty_six_moves() {
+    let fen = "r4rk1/1pp1qppp/p1np1n2/2b1p1B1/2B1P1b1/P1NP1N2/1PP1QPPP/R4RK1 w - - 0 10";
+    let pos = Position::from_fen(fen).expect("valid FEN");
+    assert_eq!(generate_moves(&pos).len(), 46);
 }
