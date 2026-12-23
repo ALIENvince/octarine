@@ -170,3 +170,26 @@ fn south_east_from_h_file_panics() {
 fn south_west_from_a_file_panics() {
     let _ = sq("a4").south_west();
 }
+
+// --- offset ------------------------------------------------------------------
+
+#[test]
+fn offset_moves_by_files_and_ranks() {
+    let e4 = sq("e4");
+    assert_eq!(e4.offset(0, 0), Some(e4));
+    assert_eq!(e4.offset(0, 1), Some(sq("e5")));
+    assert_eq!(e4.offset(-1, 0), Some(sq("d4")));
+    assert_eq!(e4.offset(2, -1), Some(sq("g3")));
+    assert_eq!(e4.offset(-4, -3), Some(sq("a1")));
+}
+
+/// h4 and a4 catch the wrap-around: their neighbours have a valid index.
+#[test]
+fn offset_returns_none_off_the_board() {
+    assert_eq!(sq("h4").offset(1, 0), None);
+    assert_eq!(sq("a4").offset(-1, 0), None);
+    assert_eq!(sq("e8").offset(0, 1), None);
+    assert_eq!(sq("e1").offset(0, -1), None);
+    assert_eq!(sq("h8").offset(1, 1), None);
+    assert_eq!(sq("a1").offset(-1, -1), None);
+}

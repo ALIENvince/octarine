@@ -50,6 +50,30 @@ fn leaper_attacks(square: Square, jumps: [(i8, i8); 8]) -> BitBoard {
 }
 
 #[must_use]
+pub fn ray_attacks(square: Square, direction: (i8, i8), occupied: BitBoard) -> BitBoard {
+    let (file, rank) = direction;
+    let mut res = BitBoard::EMPTY;
+    let mut cur = square;
+    while let Some(next) = cur.offset(file, rank) {
+        res.set(next);
+        if occupied.contains(next) {
+            break;
+        }
+        cur = next;
+    }
+    res
+}
+
+#[must_use]
+pub fn rook_attacks(square: Square, occupied: BitBoard) -> BitBoard {
+    let east = ray_attacks(square, (1, 0), occupied);
+    let west = ray_attacks(square, (-1, 0), occupied);
+    let north = ray_attacks(square, (0, 1), occupied);
+    let south = ray_attacks(square, (0, -1), occupied);
+    east | west | north | south
+}
+
+#[must_use]
 pub fn knight_attacks(square: Square) -> BitBoard {
     KNIGHT_TABLE[square.index()]
 }

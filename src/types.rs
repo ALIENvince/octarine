@@ -91,6 +91,19 @@ impl Square {
     }
 
     #[must_use]
+    pub fn offset(self, file: i8, rank: i8) -> Option<Self> {
+        let offset_file = self.file().cast_signed() + file;
+        let offset_rank = self.rank().cast_signed() + rank;
+        if !(0..8).contains(&offset_file) || !(0..8).contains(&offset_rank) {
+            return None;
+        }
+        Some(Square::new(
+            offset_file.cast_unsigned(),
+            offset_rank.cast_unsigned(),
+        ))
+    }
+
+    #[must_use]
     pub fn north_east(self) -> Self {
         debug_assert!(
             self.rank() < 7 && self.file() < 7,

@@ -1,6 +1,6 @@
-//! Attack sets of the leapers, checked through the public API.
+//! Attack sets of the leapers and sliders, checked through the public API.
 
-use octarine::attacks::{king_attacks, knight_attacks};
+use octarine::attacks::{king_attacks, knight_attacks, rook_attacks};
 use octarine::types::{BitBoard, Square};
 
 fn sq(name: &str) -> Square {
@@ -88,4 +88,36 @@ fn king_attacks_are_symmetric_and_total_420() {
         }
     }
     assert_eq!(total, 420);
+}
+
+// --- rook --------------------------------------------------------------------
+
+fn check_rook(from: &str, occupied: &[&str], expected: &[&str]) {
+    assert_eq!(rook_attacks(sq(from), board(occupied)), board(expected));
+}
+
+#[test]
+fn rook_on_an_empty_board_reaches_fourteen_squares() {
+    let center = [
+        "d5", "d6", "d7", "d8", "d3", "d2", "d1", "e4", "f4", "g4", "h4", "c4", "b4", "a4",
+    ];
+    check_rook("d4", &["d4"], &center);
+    let corner = [
+        "a2", "a3", "a4", "a5", "a6", "a7", "a8", "b1", "c1", "d1", "e1", "f1", "g1", "h1",
+    ];
+    check_rook("a1", &["a1"], &corner);
+}
+
+#[test]
+fn rook_stops_on_the_first_blocker_and_includes_it() {
+    let expected = [
+        "d5", "d6", "d3", "d2", "d1", "e4", "f4", "g4", "c4", "b4", "a4",
+    ];
+    check_rook("d4", &["d4", "d6", "d8", "g4"], &expected);
+}
+
+#[test]
+fn surrounded_rook_only_attacks_its_neighbours() {
+    let around = ["d5", "d3", "e4", "c4"];
+    check_rook("d4", &["d4", "d5", "d3", "e4", "c4"], &around);
 }
