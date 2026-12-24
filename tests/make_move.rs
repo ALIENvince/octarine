@@ -1,7 +1,7 @@
 //! Tests for `Position::make_move`.
 //!
-//! Each test plays one move and compares FEN fields. Castling rights and the
-//! move counters are not updated yet, so they are not compared.
+//! Each test plays one move and compares FEN fields. The move counters are not
+//! updated yet, so they are not compared.
 
 use octarine::moves::{Move, MoveKind};
 use octarine::position::Position;
@@ -163,4 +163,79 @@ fn black_castling_moves_the_king_and_the_right_rook() {
     check(&next, "r4rk1/8/8/8/8/8/8/R3K2R w -");
     let next = play(fen, "e8", "c8", MoveKind::Castle(CastleSide::Queen));
     check(&next, "2kr3r/8/8/8/8/8/8/R3K2R w -");
+}
+
+// --- castling rights ----------------------------------------------------------
+
+/// Plays a `Normal` move and checks the castling field of the FEN.
+fn check_rights(fen: &str, from: &str, to: &str, expected: &str) {
+    let next = play(fen, from, to, MoveKind::Normal);
+    let found = Position::to_fen(&next);
+    let rights = found.split(' ').nth(2).expect("castling field");
+    assert_eq!(rights, expected, "after {from}{to} in {fen}");
+}
+
+const WHITE_TO_PLAY: &str = "r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1";
+const BLACK_TO_PLAY: &str = "r3k2r/8/8/8/8/8/8/R3K2R b KQkq - 0 1";
+
+#[test]
+fn king_move_loses_both_rights() {
+    check_rights(WHITE_TO_PLAY, "e1", "e2", "kq");
+    check_rights(BLACK_TO_PLAY, "e8", "e7", "KQ");
+}
+
+#[test]
+fn rook_move_loses_only_its_side() {
+    check_rights(WHITE_TO_PLAY, "h1", "h2", "Qkq");
+    check_rights(WHITE_TO_PLAY, "a1", "a2", "Kkq");
+    check_rights(BLACK_TO_PLAY, "h8", "h7", "KQq");
+    check_rights(BLACK_TO_PLAY, "a8", "a7", "KQk");
+}
+
+#[test]
+fn captured_rook_loses_the_right_of_its_owner() {
+    let fen = "r3k2r/8/8/8/3B4/8/8/R3K2R w KQkq - 0 1";
+    check_rights(fen, "d4", "h8", "KQq");
+    let fen = "r3k2r/8/8/8/3b4/8/8/R3K2R b KQkq - 0 1";
+    check_rights(fen, "d4", "a1", "Kkq");
+}
+
+#[test]
+fn rook_takes_rook_loses_a_right_on_each_side() {
+    check_rights(WHITE_TO_PLAY, "h1", "h8", "Qq");
+    check_rights(BLACK_TO_PLAY, "a8", "a1", "Kk");
+}
+
+#[test]
+fn other_moves_keep_every_right() {
+    check_rights(START, "g1", "f3", "KQkq");
+}
+
+#[test]
+fn lost_rights_never_come_back() {
+    // The rook goes back to h1: the right stays lost.
+    let fen = "r3k2r/8/8/8/8/8/7R/R3K3 w Qkq - 0 1";
+    check_rights(fen, "h2", "h1", "Qkq");
+}
+
+#[test]
+fn castling_loses_both_rights() {
+    let next = play(
+        WHITE_TO_PLAY,
+        "e1",
+        "g1",
+        MoveKind::Castle(CastleSide::King),
+    );
+    for side in [CastleSide::King, CastleSide::Queen] {
+        assert!(!next.can_castle(Color::White, side));
+        assert!(next.can_castle(Color::Black, side));
+    }
+}
+
+#[test]
+fn promotion_capturing_a_rook_loses_its_right() {
+    let fen = "r3k2r/6P1/8/8/8/8/8/4K3 w kq - 0 1";
+    let next = play(fen, "g7", "h8", MoveKind::Promotion(Piece::Queen));
+    assert!(!next.can_castle(Color::Black, CastleSide::King));
+    assert!(next.can_castle(Color::Black, CastleSide::Queen));
 }

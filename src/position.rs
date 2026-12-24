@@ -71,6 +71,7 @@ impl Position {
         next.pieces[color as usize][piece as usize].unset(mv.from);
         next.pieces[color as usize][piece as usize].set(mv.to);
         next.enpassant = None;
+        next.castle = next.castle & !castle_rights_lost(mv.from) & !castle_rights_lost(mv.to);
         match mv.kind {
             MoveKind::Normal => {}
             MoveKind::Double => {
@@ -260,6 +261,19 @@ impl fmt::Display for Position {
             writeln!(f)?;
         }
         Ok(())
+    }
+}
+
+/// Castling rights lost when a piece leaves or reaches `sq`.
+fn castle_rights_lost(sq: Square) -> u8 {
+    match (sq.file(), sq.rank()) {
+        (4, 0) => WHITE_KINGSIDE | WHITE_QUEENSIDE, // e1
+        (0, 0) => WHITE_QUEENSIDE,                  // a1
+        (7, 0) => WHITE_KINGSIDE,                   // h1
+        (4, 7) => BLACK_KINGSIDE | BLACK_QUEENSIDE, // e8
+        (0, 7) => BLACK_QUEENSIDE,                  // a8
+        (7, 7) => BLACK_KINGSIDE,                   // h8
+        _ => EMPTY_CASTLE_RIGHTS,
     }
 }
 
