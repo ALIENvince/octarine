@@ -1,0 +1,103 @@
+//! Tests for `Position::make_move`.
+//!
+//! Each test plays one move and compares FEN fields. Castling rights and the
+//! move counters are not updated yet, so they are not compared.
+
+use octarine::moves::{Move, MoveKind};
+use octarine::position::Position;
+use octarine::types::{BitBoard, Color, Square};
+
+const START: &str = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+
+fn sq(name: &str) -> Square {
+    Square::from_square_name(name).expect("valid square name")
+}
+
+fn play(fen: &str, from: &str, to: &str, kind: MoveKind) -> Position {
+    let pos = Position::from_fen(fen).expect("valid FEN");
+    pos.make_move(Move {
+        from: sq(from),
+        to: sq(to),
+        kind,
+    })
+}
+
+/// `expected` is "placement side en-passant", e.g. `"8/8/8/8/8/8/8/K1k5 b -"`.
+fn check(pos: &Position, expected: &str) {
+    let fen = Position::to_fen(pos);
+    let fields: Vec<&str> = fen.split(' ').collect();
+    let found = format!("{} {} {}", fields[0], fields[1], fields[3]);
+    assert_eq!(found, expected);
+}
+
+#[test]
+fn quiet_move_moves_the_piece_and_passes_the_turn() {
+    let next = play(START, "g1", "f3", MoveKind::Normal);
+    check(&next, "rnbqkbnr/pppppppp/8/8/8/5N2/PPPPPPPP/RNBQKB1R b -");
+}
+
+#[test]
+fn black_move_gives_the_turn_back_to_white() {
+    let next = play(
+        "4k3/8/8/8/8/8/8/4K3 b - - 0 1",
+        "e8",
+        "d7",
+        MoveKind::Normal,
+    );
+    check(&next, "8/3k4/8/8/8/8/8/4K3 w -");
+}
+
+#[test]
+fn capture_removes_the_enemy_piece() {
+    let fen = "4k3/8/8/3b4/8/4N3/8/4K3 w - - 0 1";
+    let next = play(fen, "e3", "d5", MoveKind::Normal);
+    check(&next, "4k3/8/8/3N4/8/8/8/4K3 b -");
+    // `piece_at` stops at the first match: check the whole side to catch a leftover.
+    let mut king_only = BitBoard::EMPTY;
+    king_only.set(sq("e8"));
+    assert_eq!(next.occupied_by(Color::Black), king_only);
+}
+
+#[test]
+fn capture_between_pieces_of_the_same_kind() {
+    let fen = "4k3/8/8/3n4/8/4N3/8/4K3 b - - 0 1";
+    let next = play(fen, "d5", "e3", MoveKind::Normal);
+    check(&next, "4k3/8/8/8/8/4n3/8/4K3 w -");
+}
+
+#[test]
+fn white_double_push_sets_the_en_passant_square() {
+    let next = play(START, "e2", "e4", MoveKind::Double);
+    check(&next, "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b e3");
+}
+
+#[test]
+fn black_double_push_sets_the_en_passant_square() {
+    let fen = "4k3/3p4/8/8/8/8/8/4K3 b - - 0 1";
+    let next = play(fen, "d7", "d5", MoveKind::Double);
+    check(&next, "4k3/8/8/3p4/8/8/8/4K3 w d6");
+}
+
+#[test]
+fn any_other_move_clears_the_en_passant_square() {
+    let fen = "4k3/8/8/8/4P3/8/8/4K3 b - e3 0 1";
+    let next = play(fen, "e8", "e7", MoveKind::Normal);
+    check(&next, "8/4k3/8/8/4P3/8/8/4K3 w -");
+}
+
+#[test]
+fn original_position_is_untouched() {
+    let pos = Position::from_fen(START).expect("valid FEN");
+    let _ = pos.make_move(Move {
+        from: sq("e2"),
+        to: sq("e4"),
+        kind: MoveKind::Double,
+    });
+    assert_eq!(Position::to_fen(&pos), START);
+}
+
+#[test]
+#[should_panic(expected = "no piece")]
+fn moving_from_an_empty_square_panics() {
+    let _ = play(START, "e4", "e5", MoveKind::Normal);
+}

@@ -1,4 +1,5 @@
 use crate::attacks;
+use crate::moves::{Move, MoveKind};
 use crate::types::{BitBoard, CastleSide, Color, Piece, Square};
 use std::fmt;
 
@@ -48,6 +49,40 @@ impl Position {
         let (west_pawns, east_pawns) =
             attacks::pawn_captures(self.pieces(by, Piece::Pawn), attacked_square, by);
         BitBoard::EMPTY != knights | king | bishops | rooks | queens | west_pawns | east_pawns
+    }
+
+    /// Returns the position after `mv`, leaving `self` untouched.
+    ///
+    /// `mv` must come from `generate_moves`; legality is not checked.
+    ///
+    /// # Panics
+    ///
+    /// Panics if there is no piece on `mv.from`.
+    #[must_use]
+    pub fn make_move(&self, mv: Move) -> Self {
+        let mut next = *self;
+        let (color, piece) = self
+            .piece_at(mv.from)
+            .expect("no piece on the 'from' square");
+        if let Some((to_color, to_piece)) = self.piece_at(mv.to) {
+            // `next.pieces(..)` returns a copy of the bitboard: write to the field instead.
+            next.pieces[to_color as usize][to_piece as usize].unset(mv.to);
+        }
+        next.pieces[color as usize][piece as usize].unset(mv.from);
+        next.pieces[color as usize][piece as usize].set(mv.to);
+        next.enpassant = None;
+        match mv.kind {
+            MoveKind::Normal => {}
+            MoveKind::Double => {
+                let rank = u8::midpoint(mv.from.rank(), mv.to.rank());
+                next.enpassant = Some(Square::new(mv.from.file(), rank));
+            }
+            MoveKind::EnPassant => todo!("remove captured pawn"),
+            MoveKind::Promotion(_) => todo!("replace pawn with new piece"),
+            MoveKind::Castle => todo!("move the rook"),
+        }
+        next.side_to_move = self.side_to_move.opposite();
+        next
     }
 
     #[must_use]

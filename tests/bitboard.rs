@@ -116,3 +116,29 @@ fn pop_lowest_visits_every_square_once() {
     }
     assert_eq!(count, 64);
 }
+
+#[test]
+fn unset_removes_only_the_given_square() {
+    let (a1, e4, h8) = (Square::new(0, 0), Square::new(4, 3), Square::new(7, 7));
+    let mut bb = BitBoard::EMPTY;
+    for sq in [a1, e4, h8] {
+        bb.set(sq);
+    }
+
+    bb.unset(e4);
+
+    assert!(!bb.contains(e4));
+    assert!(bb.contains(a1));
+    assert!(bb.contains(h8));
+}
+
+#[test]
+fn unset_on_an_empty_square_changes_nothing() {
+    let mut bb = BitBoard::EMPTY;
+    bb.set(Square::new(0, 0));
+    let before = bb;
+
+    bb.unset(Square::new(4, 3));
+
+    assert_eq!(bb, before);
+}

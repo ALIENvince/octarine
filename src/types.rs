@@ -189,10 +189,17 @@ impl BitBoard {
     pub const RANK_7: Self = Self(0x00FF_0000_0000_0000);
     pub const FILE_A: Self = Self(0x0101_0101_0101_0101);
     pub const FILE_H: Self = Self(0x8080_8080_8080_8080);
+
     pub fn set(&mut self, square: Square) {
         let index = square.index();
         let mask = 1u64 << index;
         self.0 |= mask;
+    }
+
+    pub fn unset(&mut self, square: Square) {
+        let index = square.index();
+        let mask = 1u64 << index;
+        self.0 &= !mask;
     }
 
     #[must_use]
