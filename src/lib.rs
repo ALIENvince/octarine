@@ -1,4 +1,7 @@
 //! octarine — a lightweight bitboard chess engine.
+
+use crate::movegen::generate_moves;
+use crate::position::Position;
 pub mod attacks;
 pub mod movegen;
 pub mod moves;
@@ -8,8 +11,27 @@ pub mod types;
 ///
 /// This is the only entry point `tests/perft.rs` relies on; how it is built
 /// (board layout, make/unmake, ...) is up to the engine.
+///
+/// # Panics
+///
+/// Panics if `fen` is invalid.
 #[must_use]
 pub fn perft(fen: &str, depth: u32) -> u64 {
-    let _ = (fen, depth);
-    todo!("implement perft")
+    let position = Position::from_fen(fen).expect("Fen position is invalid");
+    count_nodes(&position, depth)
+}
+
+fn count_nodes(pos: &Position, depth: u32) -> u64 {
+    if depth == 0 {
+        return 1;
+    }
+    let mut count = 0;
+    for mv in generate_moves(pos) {
+        let next_pos = pos.make_move(mv);
+        if next_pos.is_legal() {
+            count += count_nodes(&next_pos, depth - 1);
+        }
+    }
+
+    count
 }
