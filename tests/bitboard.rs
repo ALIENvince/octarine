@@ -142,3 +142,12 @@ fn unset_on_an_empty_square_changes_nothing() {
 
     assert_eq!(bb, before);
 }
+
+#[test]
+fn count_is_the_number_of_occupied_squares() {
+    assert_eq!(BitBoard::EMPTY.count(), 0);
+    assert_eq!((!BitBoard::EMPTY).count(), 64);
+    // Both ends of the board, and neighbouring squares.
+    assert_eq!(bb(&["a1", "h8"]).count(), 2);
+    assert_eq!(bb(&["d4", "e4", "d5", "e5"]).count(), 4);
+}

@@ -203,6 +203,11 @@ impl BitBoard {
     }
 
     #[must_use]
+    pub fn count(self) -> u32 {
+        self.0.count_ones()
+    }
+
+    #[must_use]
     pub fn contains(self, square: Square) -> bool {
         let index = square.index();
         let mask = 1u64 << index;
