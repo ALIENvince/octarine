@@ -1,5 +1,6 @@
 use crate::eval::{Score, evaluate};
 use crate::movegen::generate_moves;
+use crate::moves::Move;
 use crate::position::Position;
 
 const INFINITY: Score = Score::MAX;
@@ -25,4 +26,12 @@ pub fn negamax(pos: &Position, depth: u8) -> Score {
         return DRAW;
     }
     best
+}
+
+#[must_use]
+pub fn best_move(pos: &Position, depth: u8) -> Option<Move> {
+    generate_moves(pos)
+        .into_iter()
+        .filter(|&mv| pos.make_move(mv).is_legal())
+        .max_by_key(|&mv| -negamax(&pos.make_move(mv), depth - 1))
 }

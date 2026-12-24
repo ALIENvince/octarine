@@ -1,11 +1,11 @@
-//! Tests for `negamax` with the material-only evaluation of step 8.
+//! Tests for `negamax` and `best_move` with the material-only evaluation of step 8.
 //!
 //! Reference scores were computed by a separate minimax built on python-chess.
 //! Mate and stalemate are tested separately, at the end of the file.
 
 use octarine::eval::{Score, evaluate};
 use octarine::position::Position;
-use octarine::search::negamax;
+use octarine::search::{best_move, negamax};
 
 fn search(fen: &str, depth: u8) -> Score {
     negamax(&Position::from_fen(fen).expect("valid FEN"), depth)
@@ -101,4 +101,49 @@ fn both_sides_find_a_mate_in_one() {
 fn stalemating_the_opponent_is_not_a_win() {
     // Qg6 is stalemate and no mate in one exists: White just keeps the queen.
     assert_eq!(search("7k/8/8/6Q1/8/8/8/K7 w - - 0 1", 2), 900);
+}
+
+/// The chosen move as "from" + "to", e.g. `"d1d5"`.
+fn best(fen: &str, depth: u8) -> Option<String> {
+    let pos = Position::from_fen(fen).expect("valid FEN");
+    best_move(&pos, depth).map(|mv| mv.from.name() + &mv.to.name())
+}
+
+#[test]
+fn best_move_takes_a_hanging_queen() {
+    let fen = "k7/8/8/3q4/8/8/8/3RK3 w - - 0 1";
+    assert_eq!(best(fen, 1).as_deref(), Some("d1d5"));
+    assert_eq!(best(fen, 3).as_deref(), Some("d1d5"));
+}
+
+#[test]
+fn best_move_sees_the_recapture_at_depth_two() {
+    let fen = "k7/8/2p5/3p4/8/8/8/3QK3 w - - 0 1";
+    assert_eq!(best(fen, 1).as_deref(), Some("d1d5"));
+    assert_ne!(best(fen, 2).as_deref(), Some("d1d5"));
+}
+
+#[test]
+fn best_move_plays_mate_in_one_for_both_sides() {
+    let white = "6k1/5ppp/8/8/8/8/8/R3K3 w - - 0 1";
+    let black = "r3k3/8/8/8/8/8/5PPP/6K1 b - - 0 1";
+    assert_eq!(best(white, 2).as_deref(), Some("a1a8"));
+    assert_eq!(best(black, 2).as_deref(), Some("a8a1"));
+}
+
+#[test]
+fn best_move_plays_the_only_legal_move() {
+    // Bg1 is forced, even though White is losing.
+    let fen = "k7/8/8/8/8/8/1r5B/r6K w - - 0 1";
+    for depth in 1..=3 {
+        assert_eq!(best(fen, depth).as_deref(), Some("h2g1"), "depth {depth}");
+    }
+}
+
+#[test]
+fn best_move_is_none_when_the_game_is_over() {
+    let checkmate = "rnb1kbnr/pppp1ppp/8/4p3/6Pq/5P2/PPPPP2P/RNBQKBNR w KQkq - 1 3";
+    let stalemate = "7k/5Q2/6K1/8/8/8/8/8 b - - 0 1";
+    assert_eq!(best(checkmate, 2), None);
+    assert_eq!(best(stalemate, 2), None);
 }
