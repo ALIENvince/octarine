@@ -6,7 +6,7 @@
 use octarine::movegen::generate_moves;
 use octarine::moves::{Move, MoveKind};
 use octarine::position::Position;
-use octarine::types::{Piece, Square};
+use octarine::types::{CastleSide, Piece, Square};
 
 const START: &str = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 const START_BLACK: &str = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR b KQkq - 0 1";
@@ -264,8 +264,17 @@ fn check_castles(fen: &str, expected: &[(&str, &str)]) {
     let pos = Position::from_fen(fen).expect("valid FEN");
     let found: Vec<(String, String)> = generate_moves(&pos)
         .into_iter()
-        .filter(|m| m.kind == MoveKind::Castle)
-        .map(|m| (m.from.name(), m.to.name()))
+        .filter_map(|m| {
+            let MoveKind::Castle(side) = m.kind else {
+                return None;
+            };
+            let expected_file = match side {
+                CastleSide::King => 6,
+                CastleSide::Queen => 2,
+            };
+            assert_eq!(m.to.file(), expected_file, "side and target disagree");
+            Some((m.from.name(), m.to.name()))
+        })
         .collect();
 
     assert_eq!(found.len(), expected.len(), "found {found:?} in {fen}");

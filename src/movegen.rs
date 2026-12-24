@@ -154,6 +154,6 @@ fn castle_moves(pos: &Position, moves: &mut Vec<Move>, side: CastleSide) {
     moves.push(Move {
         from: Square::new(KING_FILE, rank),
         to: Square::new(to_file, rank),
-        kind: MoveKind::Castle,
+        kind: MoveKind::Castle(side),
     });
 }

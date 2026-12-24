@@ -1,11 +1,11 @@
-use crate::types::{Piece, Square};
+use crate::types::{CastleSide, Piece, Square};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MoveKind {
     Normal,
     Double,
     EnPassant,
-    Castle,
+    Castle(CastleSide),
     Promotion(Piece),
 }
 

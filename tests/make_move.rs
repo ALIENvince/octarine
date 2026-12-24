@@ -5,7 +5,7 @@
 
 use octarine::moves::{Move, MoveKind};
 use octarine::position::Position;
-use octarine::types::{BitBoard, Color, Piece, Square};
+use octarine::types::{BitBoard, CastleSide, Color, Piece, Square};
 
 const START: &str = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 
@@ -145,4 +145,22 @@ fn black_promotion_with_capture_removes_the_enemy_piece() {
     check(&next, "4k3/8/8/8/8/8/8/1q2K3 w -");
     assert_eq!(next.pieces(Color::Black, Piece::Pawn), BitBoard::EMPTY);
     assert_eq!(next.pieces(Color::White, Piece::Knight), BitBoard::EMPTY);
+}
+
+#[test]
+fn white_castling_moves_the_king_and_the_right_rook() {
+    let fen = "r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1";
+    let next = play(fen, "e1", "g1", MoveKind::Castle(CastleSide::King));
+    check(&next, "r3k2r/8/8/8/8/8/8/R4RK1 b -");
+    let next = play(fen, "e1", "c1", MoveKind::Castle(CastleSide::Queen));
+    check(&next, "r3k2r/8/8/8/8/8/8/2KR3R b -");
+}
+
+#[test]
+fn black_castling_moves_the_king_and_the_right_rook() {
+    let fen = "r3k2r/8/8/8/8/8/8/R3K2R b KQkq - 0 1";
+    let next = play(fen, "e8", "g8", MoveKind::Castle(CastleSide::King));
+    check(&next, "r4rk1/8/8/8/8/8/8/R3K2R w -");
+    let next = play(fen, "e8", "c8", MoveKind::Castle(CastleSide::Queen));
+    check(&next, "2kr3r/8/8/8/8/8/8/R3K2R w -");
 }
