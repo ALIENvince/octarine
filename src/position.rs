@@ -85,20 +85,16 @@ impl Position {
                 next.pieces[color as usize][piece as usize].unset(mv.to);
                 next.pieces[color as usize][promoted as usize].set(mv.to);
             }
-            MoveKind::Castle(side) => match side {
-                CastleSide::King => {
-                    next.pieces[color as usize][Piece::Rook as usize]
-                        .unset(Square::new(7, mv.from.rank()));
-                    next.pieces[color as usize][Piece::Rook as usize]
-                        .set(Square::new(5, mv.from.rank()));
-                }
-                CastleSide::Queen => {
-                    next.pieces[color as usize][Piece::Rook as usize]
-                        .unset(Square::new(0, mv.from.rank()));
-                    next.pieces[color as usize][Piece::Rook as usize]
-                        .set(Square::new(3, mv.from.rank()));
-                }
-            },
+            MoveKind::Castle(side) => {
+                let (rook_from, rook_to) = match side {
+                    CastleSide::King => (7, 5),
+                    CastleSide::Queen => (0, 3),
+                };
+                next.pieces[color as usize][Piece::Rook as usize]
+                    .unset(Square::new(rook_from, mv.from.rank()));
+                next.pieces[color as usize][Piece::Rook as usize]
+                    .set(Square::new(rook_to, mv.from.rank()));
+            }
         }
         next.side_to_move = self.side_to_move.opposite();
         next
