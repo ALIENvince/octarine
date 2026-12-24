@@ -9,6 +9,7 @@ pub mod moves;
 pub mod position;
 pub mod search;
 pub mod types;
+pub mod uci;
 /// Counts leaf nodes of the legal move tree from `fen` down to `depth` plies.
 ///
 /// This is the only entry point `tests/perft.rs` relies on; how it is built
