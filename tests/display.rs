@@ -49,9 +49,9 @@ const CASES: [(&str, &str, [&str; 8]); 6] = [
     ),
     (
         "position 6",
-        "r4rk1/1pp1qppp/p1np1n2/2b1p1B1/2B1P3/P1NP1N2/1PP1QPPP/R4RK1 w - - 0 10",
+        "r4rk1/1pp1qppp/p1np1n2/2b1p1B1/2B1P1b1/P1NP1N2/1PP1QPPP/R4RK1 w - - 0 10",
         [
-            "r....rk.", ".pp.qppp", "p.np.n..", "..b.p.B.", "..B.P...", "P.NP.N..", ".PP.QPPP",
+            "r....rk.", ".pp.qppp", "p.np.n..", "..b.p.B.", "..B.P.b.", "P.NP.N..", ".PP.QPPP",
             "R....RK.",
         ],
     ),
