@@ -2,7 +2,9 @@ use crate::eval::{Score, evaluate};
 use crate::movegen::generate_moves;
 use crate::position::Position;
 
-const INFINITY: Score = 1_000_000;
+const INFINITY: Score = Score::MAX;
+const MATE: Score = 100_000;
+const DRAW: Score = 0;
 
 #[must_use]
 pub fn negamax(pos: &Position, depth: u8) -> Score {
@@ -15,6 +17,12 @@ pub fn negamax(pos: &Position, depth: u8) -> Score {
         if next_pos.is_legal() {
             best = best.max(-negamax(&next_pos, depth - 1));
         }
+    }
+    if best == -INFINITY {
+        if pos.is_in_check(pos.side_to_move()) {
+            return -MATE;
+        }
+        return DRAW;
     }
     best
 }

@@ -59,11 +59,21 @@ impl Position {
     #[must_use]
     pub fn is_legal(&self) -> bool {
         let color = self.side_to_move().opposite();
+        !self.is_in_check(color)
+    }
+
+    /// Returns whether the king of `color` is attacked.
+    ///
+    /// # Panics
+    ///
+    /// Panics if `color` has no king.
+    #[must_use]
+    pub fn is_in_check(&self, color: Color) -> bool {
         let king_square = self
             .pieces(color, Piece::King)
             .pop_lowest()
             .expect("no king on board");
-        !self.is_square_attacked(king_square, color.opposite())
+        self.is_square_attacked(king_square, color.opposite())
     }
 
     /// Returns the position after `mv`, leaving `self` untouched.

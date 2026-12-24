@@ -1,7 +1,7 @@
 //! Tests for `negamax` with the material-only evaluation of step 8.
 //!
 //! Reference scores were computed by a separate minimax built on python-chess.
-//! No position here runs out of legal moves before the last ply.
+//! Mate and stalemate are tested separately, at the end of the file.
 
 use octarine::eval::{Score, evaluate};
 use octarine::position::Position;
@@ -68,4 +68,37 @@ fn matches_the_reference_scores() {
             assert_eq!(search(fen, depth), want, "{name}, depth {depth}");
         }
     }
+}
+
+/// Any mate score is beyond what material can reach, and below "infinity".
+fn is_winning_mate(score: Score) -> bool {
+    (50_000..1_000_000).contains(&score)
+}
+
+#[test]
+fn being_checkmated_is_a_loss() {
+    let fen = "rnb1kbnr/pppp1ppp/8/4p3/6Pq/5P2/PPPPP2P/RNBQKBNR w KQkq - 1 3";
+    let score = search(fen, 1);
+    assert!(is_winning_mate(-score), "got {score}");
+}
+
+#[test]
+fn being_stalemated_is_a_draw() {
+    // Black is a queen down, but has no legal move and is not in check.
+    assert_eq!(search("7k/5Q2/6K1/8/8/8/8/8 b - - 0 1", 1), 0);
+}
+
+#[test]
+fn both_sides_find_a_mate_in_one() {
+    // Rook to the back rank. Depth 2: the reply must be searched to see the mate.
+    let white = search("6k1/5ppp/8/8/8/8/8/R3K3 w - - 0 1", 2);
+    let black = search("r3k3/8/8/8/8/8/5PPP/6K1 b - - 0 1", 2);
+    assert!(is_winning_mate(white), "white got {white}");
+    assert!(is_winning_mate(black), "black got {black}");
+}
+
+#[test]
+fn stalemating_the_opponent_is_not_a_win() {
+    // Qg6 is stalemate and no mate in one exists: White just keeps the queen.
+    assert_eq!(search("7k/8/8/6Q1/8/8/8/K7 w - - 0 1", 2), 900);
 }
