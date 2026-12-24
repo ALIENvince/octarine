@@ -77,7 +77,10 @@ impl Position {
                 let rank = u8::midpoint(mv.from.rank(), mv.to.rank());
                 next.enpassant = Some(Square::new(mv.from.file(), rank));
             }
-            MoveKind::EnPassant => todo!("remove captured pawn"),
+            MoveKind::EnPassant => {
+                let captured_square = Square::new(mv.to.file(), mv.from.rank());
+                next.pieces[color.opposite() as usize][Piece::Pawn as usize].unset(captured_square);
+            }
             MoveKind::Promotion(_) => todo!("replace pawn with new piece"),
             MoveKind::Castle => todo!("move the rook"),
         }

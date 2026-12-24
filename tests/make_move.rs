@@ -101,3 +101,24 @@ fn original_position_is_untouched() {
 fn moving_from_an_empty_square_panics() {
     let _ = play(START, "e4", "e5", MoveKind::Normal);
 }
+
+#[test]
+fn white_en_passant_removes_the_pawn_behind_the_target() {
+    let fen = "4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 1";
+    let next = play(fen, "e5", "d6", MoveKind::EnPassant);
+    check(&next, "4k3/8/3P4/8/8/8/8/4K3 b -");
+}
+
+#[test]
+fn black_en_passant_removes_the_pawn_behind_the_target() {
+    let fen = "4k3/8/8/8/3pP3/8/8/4K3 b - e3 0 1";
+    let next = play(fen, "d4", "e3", MoveKind::EnPassant);
+    check(&next, "4k3/8/8/8/8/4p3/8/4K3 w -");
+}
+
+#[test]
+fn en_passant_leaves_the_other_pawns_alone() {
+    let fen = "4k3/3p4/8/2ppP3/8/8/3P4/4K3 w - d6 0 1";
+    let next = play(fen, "e5", "d6", MoveKind::EnPassant);
+    check(&next, "4k3/3p4/3P4/2p5/8/8/3P4/4K3 b -");
+}
