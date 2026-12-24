@@ -64,7 +64,9 @@ impl Position {
         let (color, piece) = self
             .piece_at(mv.from)
             .expect("no piece on the 'from' square");
-        if let Some((to_color, to_piece)) = self.piece_at(mv.to) {
+
+        let captured = self.piece_at(mv.to);
+        if let Some((to_color, to_piece)) = captured {
             // `next.pieces(..)` returns a copy of the bitboard: write to the field instead.
             next.pieces[to_color as usize][to_piece as usize].unset(mv.to);
         }
@@ -98,6 +100,15 @@ impl Position {
             }
         }
         next.side_to_move = self.side_to_move.opposite();
+
+        if captured.is_some() || piece == Piece::Pawn {
+            next.halfmove = 0;
+        } else {
+            next.halfmove += 1;
+        }
+        if color == Color::Black {
+            next.fullmove += 1;
+        }
         next
     }
 

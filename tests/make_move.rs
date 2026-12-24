@@ -1,7 +1,6 @@
 //! Tests for `Position::make_move`.
 //!
-//! Each test plays one move and compares FEN fields. The move counters are not
-//! updated yet, so they are not compared.
+//! Each test plays one move and compares the FEN fields it is about.
 
 use octarine::moves::{Move, MoveKind};
 use octarine::position::Position;
@@ -238,4 +237,50 @@ fn promotion_capturing_a_rook_loses_its_right() {
     let next = play(fen, "g7", "h8", MoveKind::Promotion(Piece::Queen));
     assert!(!next.can_castle(Color::Black, CastleSide::King));
     assert!(next.can_castle(Color::Black, CastleSide::Queen));
+}
+
+// --- move counters --------------------------------------------------------------
+
+/// Plays a move and checks the last two FEN fields: "halfmove fullmove".
+fn check_counters(fen: &str, from: &str, to: &str, kind: MoveKind, expected: &str) {
+    let found = Position::to_fen(&play(fen, from, to, kind));
+    let fields: Vec<&str> = found.split(' ').collect();
+    let counters = format!("{} {}", fields[4], fields[5]);
+    assert_eq!(counters, expected, "after {from}{to} in {fen}");
+}
+
+#[test]
+fn quiet_move_increments_the_halfmove_clock() {
+    let fen = "4k3/8/8/8/8/8/8/4K3 w - - 7 20";
+    check_counters(fen, "e1", "e2", MoveKind::Normal, "8 20");
+}
+
+#[test]
+fn capture_resets_the_halfmove_clock() {
+    let fen = "4k3/8/8/3b4/8/4N3/8/4K3 w - - 7 20";
+    check_counters(fen, "e3", "d5", MoveKind::Normal, "0 20");
+}
+
+#[test]
+fn every_kind_of_pawn_move_resets_the_halfmove_clock() {
+    let fen = "4k3/P7/8/2pP4/8/8/4P3/4K3 w - c6 7 20";
+    check_counters(fen, "e2", "e3", MoveKind::Normal, "0 20");
+    check_counters(fen, "e2", "e4", MoveKind::Double, "0 20");
+    check_counters(fen, "d5", "c6", MoveKind::EnPassant, "0 20");
+    let queen = MoveKind::Promotion(Piece::Queen);
+    check_counters(fen, "a7", "a8", queen, "0 20");
+}
+
+#[test]
+fn castling_increments_the_halfmove_clock() {
+    let fen = "4k3/8/8/8/8/8/8/4K2R w K - 7 20";
+    let castle = MoveKind::Castle(CastleSide::King);
+    check_counters(fen, "e1", "g1", castle, "8 20");
+}
+
+#[test]
+fn black_move_increments_the_fullmove_number() {
+    let fen = "4k3/4p3/8/8/8/8/8/4K3 b - - 7 20";
+    check_counters(fen, "e8", "d7", MoveKind::Normal, "8 21");
+    check_counters(fen, "e7", "e6", MoveKind::Normal, "0 21");
 }
