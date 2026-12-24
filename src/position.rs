@@ -81,7 +81,10 @@ impl Position {
                 let captured_square = Square::new(mv.to.file(), mv.from.rank());
                 next.pieces[color.opposite() as usize][Piece::Pawn as usize].unset(captured_square);
             }
-            MoveKind::Promotion(_) => todo!("replace pawn with new piece"),
+            MoveKind::Promotion(promoted) => {
+                next.pieces[color as usize][piece as usize].unset(mv.to);
+                next.pieces[color as usize][promoted as usize].set(mv.to);
+            }
             MoveKind::Castle => todo!("move the rook"),
         }
         next.side_to_move = self.side_to_move.opposite();

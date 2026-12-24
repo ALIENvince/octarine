@@ -5,7 +5,7 @@
 
 use octarine::moves::{Move, MoveKind};
 use octarine::position::Position;
-use octarine::types::{BitBoard, Color, Square};
+use octarine::types::{BitBoard, Color, Piece, Square};
 
 const START: &str = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 
@@ -121,4 +121,28 @@ fn en_passant_leaves_the_other_pawns_alone() {
     let fen = "4k3/3p4/8/2ppP3/8/8/3P4/4K3 w - d6 0 1";
     let next = play(fen, "e5", "d6", MoveKind::EnPassant);
     check(&next, "4k3/3p4/3P4/2p5/8/8/3P4/4K3 b -");
+}
+
+#[test]
+fn promotion_replaces_the_pawn_with_the_chosen_piece() {
+    for (piece, letter) in [
+        (Piece::Knight, 'N'),
+        (Piece::Bishop, 'B'),
+        (Piece::Rook, 'R'),
+        (Piece::Queen, 'Q'),
+    ] {
+        let fen = "8/P3k3/8/8/8/8/8/4K3 w - - 0 1";
+        let next = play(fen, "a7", "a8", MoveKind::Promotion(piece));
+        check(&next, &format!("{letter}7/4k3/8/8/8/8/8/4K3 b -"));
+        assert_eq!(next.pieces(Color::White, Piece::Pawn), BitBoard::EMPTY);
+    }
+}
+
+#[test]
+fn black_promotion_with_capture_removes_the_enemy_piece() {
+    let fen = "4k3/8/8/8/8/8/p7/1N2K3 b - - 0 1";
+    let next = play(fen, "a2", "b1", MoveKind::Promotion(Piece::Queen));
+    check(&next, "4k3/8/8/8/8/8/8/1q2K3 w -");
+    assert_eq!(next.pieces(Color::Black, Piece::Pawn), BitBoard::EMPTY);
+    assert_eq!(next.pieces(Color::White, Piece::Knight), BitBoard::EMPTY);
 }
