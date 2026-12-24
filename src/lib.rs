@@ -7,6 +7,7 @@ pub mod eval;
 pub mod movegen;
 pub mod moves;
 pub mod position;
+pub mod search;
 pub mod types;
 /// Counts leaf nodes of the legal move tree from `fen` down to `depth` plies.
 ///
