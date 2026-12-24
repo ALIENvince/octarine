@@ -41,6 +41,18 @@ impl Piece {
         Self::Queen,
         Self::King,
     ];
+
+    #[must_use]
+    pub fn to_char(&self) -> char {
+        match self {
+            Self::Pawn => 'p',
+            Self::Knight => 'n',
+            Self::Bishop => 'b',
+            Self::Rook => 'r',
+            Self::Queen => 'q',
+            Self::King => 'k',
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
