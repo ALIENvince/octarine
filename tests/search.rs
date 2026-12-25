@@ -13,7 +13,7 @@ const INFINITY: Score = Score::MAX;
 
 fn search(fen: &str, depth: u8) -> Score {
     let pos = Position::from_fen(fen).expect("valid FEN");
-    alpha_beta_negamax(&pos, depth, -INFINITY, INFINITY)
+    alpha_beta_negamax(&pos, depth, 0, -INFINITY, INFINITY)
 }
 
 #[test]
@@ -21,7 +21,7 @@ fn depth_zero_is_the_evaluation() {
     let fen = "k7/8/8/3q4/8/8/8/3RK3 w - - 0 1";
     let pos = Position::from_fen(fen).expect("valid FEN");
     assert_eq!(
-        alpha_beta_negamax(&pos, 0, -INFINITY, INFINITY),
+        alpha_beta_negamax(&pos, 0, 0, -INFINITY, INFINITY),
         evaluate(&pos)
     );
 }
@@ -157,7 +157,7 @@ fn best_move_is_none_when_the_game_is_over() {
 }
 
 /// Negamax without pruning: slower, but simple enough to be the reference.
-fn plain_negamax(pos: &Position, depth: u8) -> Score {
+fn plain_negamax(pos: &Position, depth: u8, ply: u8) -> Score {
     if depth == 0 {
         return evaluate(pos);
     }
@@ -165,10 +165,10 @@ fn plain_negamax(pos: &Position, depth: u8) -> Score {
         .into_iter()
         .map(|mv| pos.make_move(mv))
         .filter(Position::is_legal)
-        .map(|next_pos| -plain_negamax(&next_pos, depth - 1))
+        .map(|next_pos| -plain_negamax(&next_pos, depth - 1, ply + 1))
         .max()
         // No legal move: let the engine tell checkmate from stalemate.
-        .unwrap_or_else(|| alpha_beta_negamax(pos, depth, -INFINITY, INFINITY))
+        .unwrap_or_else(|| alpha_beta_negamax(pos, depth, ply, -INFINITY, INFINITY))
 }
 
 const PRUNING_POSITIONS: [&str; 5] = [
@@ -186,7 +186,7 @@ fn pruning_does_not_change_the_score() {
     for fen in PRUNING_POSITIONS {
         let pos = Position::from_fen(fen).expect("valid FEN");
         for depth in 1..=3 {
-            let expected = plain_negamax(&pos, depth);
+            let expected = plain_negamax(&pos, depth, 0);
             assert_eq!(search(fen, depth), expected, "{fen}, depth {depth}");
         }
     }
@@ -196,15 +196,15 @@ fn pruning_does_not_change_the_score() {
 fn a_score_outside_the_window_stays_on_the_right_side() {
     for fen in PRUNING_POSITIONS {
         let pos = Position::from_fen(fen).expect("valid FEN");
-        let exact = plain_negamax(&pos, 3);
+        let exact = plain_negamax(&pos, 3, 0);
 
-        let too_high = alpha_beta_negamax(&pos, 3, exact - 200, exact - 100);
+        let too_high = alpha_beta_negamax(&pos, 3, 0, exact - 200, exact - 100);
         assert!(too_high >= exact - 100, "{fen}: got {too_high}");
 
-        let too_low = alpha_beta_negamax(&pos, 3, exact + 100, exact + 200);
+        let too_low = alpha_beta_negamax(&pos, 3, 0, exact + 100, exact + 200);
         assert!(too_low <= exact + 100, "{fen}: got {too_low}");
 
-        let inside = alpha_beta_negamax(&pos, 3, exact - 1, exact + 1);
+        let inside = alpha_beta_negamax(&pos, 3, 0, exact - 1, exact + 1);
         assert_eq!(inside, exact, "{fen}");
     }
 }
@@ -214,7 +214,39 @@ fn best_move_reaches_the_best_score() {
     for fen in PRUNING_POSITIONS {
         let pos = Position::from_fen(fen).expect("valid FEN");
         let mv = best_move(&pos, 3).expect("a legal move exists");
-        let score = -plain_negamax(&pos.make_move(mv), 2);
-        assert_eq!(score, plain_negamax(&pos, 3), "{fen}: played {mv}");
+        let score = -plain_negamax(&pos.make_move(mv), 2, 1);
+        assert_eq!(score, plain_negamax(&pos, 3, 0), "{fen}: played {mv}");
     }
+}
+
+/// Plays `best_move` for both sides and counts the half-moves until the game ends.
+fn plies_until_the_end(fen: &str, depth: u8) -> Option<u32> {
+    let mut pos = Position::from_fen(fen).expect("valid FEN");
+    for plies in 0..20 {
+        let Some(mv) = best_move(&pos, depth) else {
+            return Some(plies);
+        };
+        pos = pos.make_move(mv);
+    }
+    None
+}
+
+#[test]
+fn a_closer_mate_has_a_better_score() {
+    let mate_in_one = search("7k/R7/1R6/8/8/8/8/K7 w - - 0 1", 4);
+    let mate_in_two = search("7k/8/R7/1R6/8/8/8/K7 w - - 0 1", 4);
+    assert!(is_winning_mate(mate_in_one), "got {mate_in_one}");
+    assert!(is_winning_mate(mate_in_two), "got {mate_in_two}");
+    assert!(mate_in_one > mate_in_two, "{mate_in_one} vs {mate_in_two}");
+}
+
+#[test]
+fn best_move_plays_the_shortest_mate() {
+    // Searching deeper than needed must not delay the mate.
+    for depth in [2, 4] {
+        let plies = plies_until_the_end("7k/R7/1R6/8/8/8/8/K7 w - - 0 1", depth);
+        assert_eq!(plies, Some(1), "mate in one, depth {depth}");
+    }
+    let plies = plies_until_the_end("7k/8/R7/1R6/8/8/8/K7 w - - 0 1", 4);
+    assert_eq!(plies, Some(3), "mate in two");
 }
