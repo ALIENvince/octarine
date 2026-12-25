@@ -3,7 +3,7 @@
 use octarine::moves::{Move, MoveKind};
 use octarine::position::Position;
 use octarine::types::{CastleSide, Piece, Square};
-use octarine::uci::parse_move;
+use octarine::uci::{parse_move, parse_position};
 
 const START: &str = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 
@@ -62,4 +62,57 @@ fn parse_move_rejects_anything_that_is_not_a_legal_move() {
 fn parse_move_rejects_a_pinned_piece() {
     let fen = "k3r3/8/8/8/8/8/4B3/4K3 w - - 0 1";
     assert_eq!(parse(fen, "e2d3"), None);
+}
+
+/// Runs `parse_position` and returns the FEN of the result, easier to compare.
+fn position_fen(args: &str) -> Option<String> {
+    parse_position(args).map(|pos| Position::to_fen(&pos))
+}
+
+#[test]
+fn parse_position_reads_the_starting_position() {
+    assert_eq!(position_fen("startpos").as_deref(), Some(START));
+}
+
+#[test]
+fn parse_position_plays_the_moves_in_order() {
+    let expected = "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq e6 0 2";
+    let actual = position_fen("startpos moves e2e4 e7e5");
+    assert_eq!(actual.as_deref(), Some(expected));
+}
+
+#[test]
+fn parse_position_reads_a_fen() {
+    let fen = "4k3/8/8/8/8/8/8/4K2R w K - 0 1";
+    let actual = position_fen(&format!("fen {fen}"));
+    assert_eq!(actual.as_deref(), Some(fen));
+}
+
+#[test]
+fn parse_position_plays_moves_after_a_fen() {
+    let actual = position_fen("fen 4k3/8/8/8/8/8/8/4K2R w K - 0 1 moves e1g1");
+    assert_eq!(actual.as_deref(), Some("4k3/8/8/8/8/8/8/5RK1 b - - 1 1"));
+}
+
+#[test]
+fn parse_position_accepts_an_empty_move_list() {
+    assert_eq!(position_fen("startpos moves").as_deref(), Some(START));
+}
+
+#[test]
+fn parse_position_rejects_the_whole_list_if_one_move_is_illegal() {
+    for args in [
+        "startpos moves e2e5",
+        "startpos moves e2e4 e2e4",
+        "startpos moves e2e4 blabla e7e5",
+    ] {
+        assert_eq!(position_fen(args), None, "accepted {args:?}");
+    }
+}
+
+#[test]
+fn parse_position_rejects_an_invalid_start() {
+    for args in ["", "blabla", "fen", "fen blabla", "moves e2e4"] {
+        assert_eq!(position_fen(args), None, "accepted {args:?}");
+    }
 }
