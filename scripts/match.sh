@@ -2,7 +2,7 @@
 # Play a match between two versions of octarine and print the Elo difference.
 #
 # Usage: scripts/match.sh <new> <old> [rounds]
-#   <new>, <old>  a git revision (e.g. HEAD, 218cd11), "." for the working tree,
+#   <new>, <old>  a git revision (e.g. HEAD, v0.1.0), "." for the working tree,
 #                 or "stockfish:1350" for Stockfish limited to that Elo
 #   rounds        pairs of games, each opening is played with both colors (default: 200)
 #
