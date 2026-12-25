@@ -3,7 +3,7 @@
 use octarine::moves::{Move, MoveKind};
 use octarine::position::Position;
 use octarine::types::{CastleSide, Piece, Square};
-use octarine::uci::{parse_move, parse_position};
+use octarine::uci::{parse_move, parse_position, run};
 
 const START: &str = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 
@@ -114,5 +114,86 @@ fn parse_position_rejects_the_whole_list_if_one_move_is_illegal() {
 fn parse_position_rejects_an_invalid_start() {
     for args in ["", "blabla", "fen", "fen blabla", "moves e2e4"] {
         assert_eq!(position_fen(args), None, "accepted {args:?}");
+    }
+}
+
+/// Sends `input` to the engine and returns the lines it answers.
+fn talk(input: &str) -> Vec<String> {
+    let mut output = Vec::new();
+    run(input.as_bytes(), &mut output).expect("writing to a Vec cannot fail");
+    let text = String::from_utf8(output).expect("the engine writes valid UTF-8");
+    text.lines().map(String::from).collect()
+}
+
+/// Returns the move of the only `bestmove` line in the answer to `input`.
+fn answered_move(input: &str) -> String {
+    let lines = talk(input);
+    let moves: Vec<&str> = lines
+        .iter()
+        .filter_map(|line| line.strip_prefix("bestmove "))
+        .collect();
+    assert_eq!(moves.len(), 1, "expected one bestmove in {lines:?}");
+    moves[0].to_string()
+}
+
+#[test]
+fn run_introduces_itself() {
+    let lines = talk("uci\nquit\n");
+    assert!(
+        lines.iter().any(|line| line.starts_with("id name ")),
+        "{lines:?}"
+    );
+    assert_eq!(lines.last().map(String::as_str), Some("uciok"));
+}
+
+#[test]
+fn run_answers_isready() {
+    assert_eq!(talk("isready\nquit\n"), ["readyok"]);
+}
+
+#[test]
+fn run_stops_at_quit_or_at_the_end_of_the_input() {
+    assert_eq!(talk("isready\nquit\nisready\n"), ["readyok"]);
+    assert_eq!(talk("isready"), ["readyok"]);
+}
+
+#[test]
+fn run_ignores_unknown_commands_and_empty_lines() {
+    assert_eq!(talk("\nblabla\nucinewgame\nisready\nquit\n"), ["readyok"]);
+}
+
+#[test]
+fn run_plays_a_legal_move_from_the_starting_position() {
+    let text = answered_move("go movetime 1000\nquit\n");
+    assert!(parse(START, &text).is_some(), "illegal move {text:?}");
+}
+
+#[test]
+fn run_searches_the_position_it_received() {
+    // White takes the undefended queen.
+    let fen = "4k3/8/8/3q4/8/8/8/3RK3 w - - 0 1";
+    assert_eq!(
+        answered_move(&format!("position fen {fen}\ngo\nquit\n")),
+        "d1d5"
+    );
+}
+
+#[test]
+fn run_plays_the_moves_of_the_position_command() {
+    // After e2e4 it is Black's turn, so the answer must be a black move.
+    let after = "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1";
+    let text = answered_move("position startpos moves e2e4\ngo\nquit\n");
+    assert!(parse(after, &text).is_some(), "illegal move {text:?}");
+}
+
+#[test]
+fn run_answers_the_null_move_when_there_is_no_legal_move() {
+    // Checkmate, then stalemate.
+    for fen in [
+        "R5k1/5ppp/8/8/8/8/8/4K3 b - - 0 1",
+        "k7/2Q5/8/8/8/8/8/4K3 b - - 0 1",
+    ] {
+        let text = answered_move(&format!("position fen {fen}\ngo\nquit\n"));
+        assert_eq!(text, "0000", "{fen}");
     }
 }
