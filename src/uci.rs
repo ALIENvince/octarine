@@ -51,7 +51,7 @@ pub fn run(input: impl BufRead, mut output: impl Write) -> io::Result<()> {
         match cmd {
             "quit" => return Ok(()),
             "uci" => {
-                writeln!(output, "id name octarine")?;
+                writeln!(output, "id name octarine {}", env!("CARGO_PKG_VERSION"))?;
                 writeln!(output, "uciok")?;
             }
             "isready" => {
