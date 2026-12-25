@@ -1,4 +1,4 @@
-//! Tests for `alpha_beta_negamax` and `best_move` with the material-only evaluation of step 8.
+//! Tests for `alpha_beta_negamax` and `best_move` with material and piece-square tables.
 //!
 //! Reference scores were computed by a separate minimax built on python-chess.
 //! Mate and stalemate are tested separately, at the end of the file.
@@ -28,22 +28,22 @@ fn depth_zero_is_the_evaluation() {
 
 #[test]
 fn takes_a_hanging_queen() {
-    // Rxd5: from -400 to +500.
-    assert_eq!(search("k7/8/8/3q4/8/8/8/3RK3 w - - 0 1", 1), 500);
+    // Rxd5: from -420 to +480.
+    assert_eq!(search("k7/8/8/3q4/8/8/8/3RK3 w - - 0 1", 1), 480);
 }
 
 #[test]
 fn leaves_a_defended_pawn_alone() {
     // Qxd5 wins a pawn at depth 1, but depth 2 sees cxd5.
     let fen = "k7/8/2p5/3p4/8/8/8/3QK3 w - - 0 1";
-    assert_eq!(search(fen, 1), 800);
-    assert_eq!(search(fen, 2), 700);
+    assert_eq!(search(fen, 1), 795);
+    assert_eq!(search(fen, 2), 665);
 }
 
 #[test]
 fn a_losing_side_gets_a_negative_score() {
     // Black has a lone king against a queen: no move can bring it back to 0.
-    assert_eq!(search("k7/8/8/8/8/8/8/3QK3 b - - 0 1", 1), -900);
+    assert_eq!(search("k7/8/8/8/8/8/8/3QK3 b - - 0 1", 1), -865);
 }
 
 #[test]
@@ -53,22 +53,22 @@ fn matches_the_reference_scores() {
         (
             "startpos",
             "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
-            [0, 0, 0],
+            [50, 0, 50],
         ),
         (
             "kiwipete",
             "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1",
-            [330, 10, 330],
+            [435, 70, 400],
         ),
         (
             "position 5",
             "rnbq1k1r/pp1Pbppp/2p5/8/2B5/8/PPP1NnPP/RNBQK2R w KQ - 1 8",
-            [1130, 230, 550],
+            [1125, 240, 560],
         ),
         (
             "position 6",
             "r4rk1/1pp1qppp/p1np1n2/2b1p1B1/2B1P1b1/P1NP1N2/1PP1QPPP/R4RK1 w - - 0 10",
-            [320, -10, 230],
+            [330, -10, 240],
         ),
     ];
     for (name, fen, expected) in cases {
@@ -108,7 +108,7 @@ fn both_sides_find_a_mate_in_one() {
 #[test]
 fn stalemating_the_opponent_is_not_a_win() {
     // Qg6 is stalemate and no mate in one exists: White just keeps the queen.
-    assert_eq!(search("7k/8/8/6Q1/8/8/8/K7 w - - 0 1", 2), 900);
+    assert_eq!(search("7k/8/8/6Q1/8/8/8/K7 w - - 0 1", 2), 910);
 }
 
 /// The chosen move as "from" + "to", e.g. `"d1d5"`.

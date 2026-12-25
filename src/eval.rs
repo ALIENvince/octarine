@@ -1,5 +1,6 @@
 use crate::position::Position;
-use crate::types::{Color, Piece};
+use crate::psqt;
+use crate::types::{Color, Piece, Square};
 
 pub type Score = i32;
 
@@ -24,7 +25,10 @@ fn piece_value(piece: Piece) -> Score {
 fn material(pos: &Position, color: Color) -> Score {
     let mut res = 0;
     for piece in Piece::ALL {
-        res += piece_value(piece) * pos.pieces(color, piece).count().cast_signed();
+        let mut bb = pos.pieces(color, piece);
+        while let Some(square) = bb.pop_lowest() {
+            res += piece_value(piece) + square_bonus(piece, square, color);
+        }
     }
     res
 }
@@ -32,4 +36,22 @@ fn material(pos: &Position, color: Color) -> Score {
 #[must_use]
 pub fn evaluate(pos: &Position) -> Score {
     material(pos, pos.side_to_move()) - material(pos, pos.side_to_move().opposite())
+}
+
+fn square_bonus(piece: Piece, square: Square, color: Color) -> Score {
+    let rank = match color {
+        Color::White => 7 - square.rank(),
+        Color::Black => square.rank(),
+    };
+
+    let index = usize::from(rank * 8 + square.file());
+
+    match piece {
+        Piece::Pawn => psqt::PAWN_TABLE[index],
+        Piece::Knight => psqt::KNIGHT_TABLE[index],
+        Piece::Bishop => psqt::BISHOP_TABLE[index],
+        Piece::Rook => psqt::ROOK_TABLE[index],
+        Piece::Queen => psqt::QUEEN_TABLE[index],
+        Piece::King => psqt::KING_TABLE[index],
+    }
 }
