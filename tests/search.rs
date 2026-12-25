@@ -1,21 +1,29 @@
-//! Tests for `negamax` and `best_move` with the material-only evaluation of step 8.
+//! Tests for `alpha_beta_negamax` and `best_move` with the material-only evaluation of step 8.
 //!
 //! Reference scores were computed by a separate minimax built on python-chess.
 //! Mate and stalemate are tested separately, at the end of the file.
 
 use octarine::eval::{Score, evaluate};
+use octarine::movegen::generate_moves;
 use octarine::position::Position;
-use octarine::search::{best_move, negamax};
+use octarine::search::{alpha_beta_negamax, best_move};
+
+/// Wider than any score: with this window, alpha-beta must be exact.
+const INFINITY: Score = Score::MAX;
 
 fn search(fen: &str, depth: u8) -> Score {
-    negamax(&Position::from_fen(fen).expect("valid FEN"), depth)
+    let pos = Position::from_fen(fen).expect("valid FEN");
+    alpha_beta_negamax(&pos, depth, -INFINITY, INFINITY)
 }
 
 #[test]
 fn depth_zero_is_the_evaluation() {
     let fen = "k7/8/8/3q4/8/8/8/3RK3 w - - 0 1";
     let pos = Position::from_fen(fen).expect("valid FEN");
-    assert_eq!(negamax(&pos, 0), evaluate(&pos));
+    assert_eq!(
+        alpha_beta_negamax(&pos, 0, -INFINITY, INFINITY),
+        evaluate(&pos)
+    );
 }
 
 #[test]
@@ -146,4 +154,67 @@ fn best_move_is_none_when_the_game_is_over() {
     let stalemate = "7k/5Q2/6K1/8/8/8/8/8 b - - 0 1";
     assert_eq!(best(checkmate, 2), None);
     assert_eq!(best(stalemate, 2), None);
+}
+
+/// Negamax without pruning: slower, but simple enough to be the reference.
+fn plain_negamax(pos: &Position, depth: u8) -> Score {
+    if depth == 0 {
+        return evaluate(pos);
+    }
+    generate_moves(pos)
+        .into_iter()
+        .map(|mv| pos.make_move(mv))
+        .filter(Position::is_legal)
+        .map(|next_pos| -plain_negamax(&next_pos, depth - 1))
+        .max()
+        // No legal move: let the engine tell checkmate from stalemate.
+        .unwrap_or_else(|| alpha_beta_negamax(pos, depth, -INFINITY, INFINITY))
+}
+
+const PRUNING_POSITIONS: [&str; 5] = [
+    "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+    "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1",
+    "8/2p5/3p4/KP5r/1R3p1k/8/4P1P1/8 w - - 0 1",
+    // From a real game: most black moves here lead to checkmate.
+    "rnbk1b1r/pppp1ppp/7B/qN1PN3/2B1Q3/2P5/PP3PPP/R3K2R b KQ - 0 14",
+    // One move away from stalemate.
+    "7k/8/8/6Q1/8/8/8/K7 w - - 0 1",
+];
+
+#[test]
+fn pruning_does_not_change_the_score() {
+    for fen in PRUNING_POSITIONS {
+        let pos = Position::from_fen(fen).expect("valid FEN");
+        for depth in 1..=3 {
+            let expected = plain_negamax(&pos, depth);
+            assert_eq!(search(fen, depth), expected, "{fen}, depth {depth}");
+        }
+    }
+}
+
+#[test]
+fn a_score_outside_the_window_stays_on_the_right_side() {
+    for fen in PRUNING_POSITIONS {
+        let pos = Position::from_fen(fen).expect("valid FEN");
+        let exact = plain_negamax(&pos, 3);
+
+        let too_high = alpha_beta_negamax(&pos, 3, exact - 200, exact - 100);
+        assert!(too_high >= exact - 100, "{fen}: got {too_high}");
+
+        let too_low = alpha_beta_negamax(&pos, 3, exact + 100, exact + 200);
+        assert!(too_low <= exact + 100, "{fen}: got {too_low}");
+
+        let inside = alpha_beta_negamax(&pos, 3, exact - 1, exact + 1);
+        assert_eq!(inside, exact, "{fen}");
+    }
+}
+
+#[test]
+fn best_move_reaches_the_best_score() {
+    for fen in PRUNING_POSITIONS {
+        let pos = Position::from_fen(fen).expect("valid FEN");
+        let mv = best_move(&pos, 3).expect("a legal move exists");
+        let score = -plain_negamax(&pos.make_move(mv), 2);
+        assert_eq!(score, plain_negamax(&pos, 3), "{fen}: played {mv}");
+    }
 }
