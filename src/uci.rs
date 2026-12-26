@@ -6,7 +6,7 @@ use crate::position::Position;
 use crate::search::best_move;
 
 const START_FEN: &str = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
-const DEPTH: u8 = 4;
+const DEPTH: u8 = 5;
 
 #[must_use]
 pub fn parse_move(pos: &Position, text: &str) -> Option<Move> {
