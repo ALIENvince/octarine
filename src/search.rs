@@ -49,12 +49,22 @@ pub fn alpha_beta_negamax(
 
 #[must_use]
 pub fn best_move(pos: &Position, depth: u8) -> Option<Move> {
-    generate_moves(pos)
-        .into_iter()
-        .filter(|&mv| pos.make_move(mv).is_legal())
-        .max_by_key(|&mv| {
-            -alpha_beta_negamax(&pos.make_move(mv), depth - 1, 1, -INFINITY, INFINITY)
-        })
+    let mut moves = generate_moves(pos);
+    moves.sort_by_key(|&mv| -move_score(pos, mv));
+    let mut best_score = -INFINITY;
+    let mut best_move = None;
+    for mv in moves {
+        let next_move = pos.make_move(mv);
+        if !next_move.is_legal() {
+            continue;
+        }
+        let score = -alpha_beta_negamax(&next_move, depth - 1, 1, -INFINITY, -best_score);
+        if score > best_score {
+            best_score = score;
+            best_move = Some(mv);
+        }
+    }
+    best_move
 }
 
 fn move_score(pos: &Position, mv: Move) -> Score {
