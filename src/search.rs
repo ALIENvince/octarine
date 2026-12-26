@@ -1,4 +1,4 @@
-use crate::eval::{Score, evaluate};
+use crate::eval::{Score, evaluate, piece_value};
 use crate::movegen::generate_moves;
 use crate::moves::Move;
 use crate::position::Position;
@@ -6,6 +6,7 @@ use crate::position::Position;
 const INFINITY: Score = Score::MAX;
 const MATE: Score = 100_000;
 const DRAW: Score = 0;
+const VICTIM_FACTOR: Score = 10;
 
 #[must_use]
 pub fn alpha_beta_negamax(
@@ -19,7 +20,9 @@ pub fn alpha_beta_negamax(
         return evaluate(pos);
     }
     let mut best = -INFINITY;
-    for mv in generate_moves(pos) {
+    let mut moves = generate_moves(pos);
+    moves.sort_by_key(|&mv| -move_score(pos, mv));
+    for mv in moves {
         let next_pos = pos.make_move(mv);
         if next_pos.is_legal() {
             best = best.max(-alpha_beta_negamax(
@@ -52,4 +55,14 @@ pub fn best_move(pos: &Position, depth: u8) -> Option<Move> {
         .max_by_key(|&mv| {
             -alpha_beta_negamax(&pos.make_move(mv), depth - 1, 1, -INFINITY, INFINITY)
         })
+}
+
+fn move_score(pos: &Position, mv: Move) -> Score {
+    let Some((_, victim)) = pos.piece_at(mv.to) else {
+        return 0;
+    };
+    let (_, attacker) = pos
+        .piece_at(mv.from)
+        .expect("a move always starts from an occupied square");
+    piece_value(victim) * VICTIM_FACTOR - piece_value(attacker)
 }

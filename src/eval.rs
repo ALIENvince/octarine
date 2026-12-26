@@ -11,7 +11,7 @@ const ROOK_WEIGHT: Score = 500;
 const QUEEN_WEIGHT: Score = 900;
 const KING_WEIGHT: Score = 0;
 
-fn piece_value(piece: Piece) -> Score {
+pub(crate) fn piece_value(piece: Piece) -> Score {
     match piece {
         Piece::Pawn => PAWN_WEIGHT,
         Piece::Knight => KNIGHT_WEIGHT,
