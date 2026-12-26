@@ -1,6 +1,7 @@
 //! Tests for `alpha_beta_negamax` and `best_move` with material and piece-square tables.
 //!
-//! Reference scores were computed by a separate minimax built on python-chess.
+//! Reference scores were computed by a separate search built on python-chess.
+//! At depth 0 the engine does not evaluate at once: it first plays out the captures (quiescence).
 //! Mate and stalemate are tested separately, at the end of the file.
 
 use octarine::eval::{Score, evaluate};
@@ -17,13 +18,24 @@ fn search(fen: &str, depth: u8) -> Score {
 }
 
 #[test]
-fn depth_zero_is_the_evaluation() {
-    let fen = "k7/8/8/3q4/8/8/8/3RK3 w - - 0 1";
+fn depth_zero_is_the_evaluation_when_nothing_can_be_captured() {
+    let fen = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
     let pos = Position::from_fen(fen).expect("valid FEN");
-    assert_eq!(
-        alpha_beta_negamax(&pos, 0, 0, -INFINITY, INFINITY),
-        evaluate(&pos)
-    );
+    assert_eq!(search(fen, 0), evaluate(&pos));
+}
+
+#[test]
+fn depth_zero_takes_a_hanging_queen() {
+    // The evaluation is -420, but Rxd5 is available: +480.
+    assert_eq!(search("k7/8/8/3q4/8/8/8/3RK3 w - - 0 1", 0), 480);
+}
+
+#[test]
+fn depth_zero_is_not_forced_to_make_a_bad_capture() {
+    // The only capture, Qxd5, loses the queen: keep the evaluation instead.
+    let fen = "k7/8/2p5/3p4/8/8/8/3QK3 w - - 0 1";
+    let pos = Position::from_fen(fen).expect("valid FEN");
+    assert_eq!(search(fen, 0), evaluate(&pos));
 }
 
 #[test]
@@ -34,10 +46,10 @@ fn takes_a_hanging_queen() {
 
 #[test]
 fn leaves_a_defended_pawn_alone() {
-    // Qxd5 wins a pawn at depth 1, but depth 2 sees cxd5.
+    // Qxd5 would show 795 at depth 1 without quiescence, which sees cxd5.
     let fen = "k7/8/2p5/3p4/8/8/8/3QK3 w - - 0 1";
-    assert_eq!(search(fen, 1), 795);
-    assert_eq!(search(fen, 2), 665);
+    assert_eq!(search(fen, 1), 675);
+    assert_eq!(search(fen, 2), 675);
 }
 
 #[test]
@@ -58,17 +70,17 @@ fn matches_the_reference_scores() {
         (
             "kiwipete",
             "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1",
-            [435, 70, 400],
+            [70, 70, 50],
         ),
         (
             "position 5",
             "rnbq1k1r/pp1Pbppp/2p5/8/2B5/8/PPP1NnPP/RNBQK2R w KQ - 1 8",
-            [1125, 240, 560],
+            [560, 560, 560],
         ),
         (
             "position 6",
             "r4rk1/1pp1qppp/p1np1n2/2b1p1B1/2B1P1b1/P1NP1N2/1PP1QPPP/R4RK1 w - - 0 10",
-            [330, -10, 240],
+            [10, 30, 30],
         ),
     ];
     for (name, fen, expected) in cases {
@@ -125,10 +137,11 @@ fn best_move_takes_a_hanging_queen() {
 }
 
 #[test]
-fn best_move_sees_the_recapture_at_depth_two() {
+fn best_move_sees_the_recapture_at_every_depth() {
     let fen = "k7/8/2p5/3p4/8/8/8/3QK3 w - - 0 1";
-    assert_eq!(best(fen, 1).as_deref(), Some("d1d5"));
-    assert_ne!(best(fen, 2).as_deref(), Some("d1d5"));
+    for depth in 1..=3 {
+        assert_ne!(best(fen, depth).as_deref(), Some("d1d5"), "depth {depth}");
+    }
 }
 
 #[test]
@@ -156,10 +169,24 @@ fn best_move_is_none_when_the_game_is_over() {
     assert_eq!(best(stalemate, 2), None);
 }
 
+/// Quiescence without pruning: the evaluation, or the best capture if it does better.
+fn plain_quiescence(pos: &Position) -> Score {
+    generate_moves(pos)
+        .into_iter()
+        .filter(|mv| pos.piece_at(mv.to).is_some())
+        .map(|mv| pos.make_move(mv))
+        .filter(Position::is_legal)
+        .map(|next_pos| -plain_quiescence(&next_pos))
+        .fold(evaluate(pos), Score::max)
+}
+
 /// Negamax without pruning: slower, but simple enough to be the reference.
+///
+/// The leaves use the engine's quiescence with a full window: without pruning, a position full
+/// of captures would take too long. `quiescence_pruning_does_not_change_the_score` checks it.
 fn plain_negamax(pos: &Position, depth: u8, ply: u8) -> Score {
     if depth == 0 {
-        return evaluate(pos);
+        return alpha_beta_negamax(pos, 0, ply, -INFINITY, INFINITY);
     }
     generate_moves(pos)
         .into_iter()
@@ -173,7 +200,8 @@ fn plain_negamax(pos: &Position, depth: u8, ply: u8) -> Score {
 
 const PRUNING_POSITIONS: [&str; 5] = [
     "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
-    "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1",
+    // Not kiwipete: too many captures without pruning (see `matches_the_reference_scores`).
+    "3rk3/1p3p2/2p1n3/3p4/2P1P3/1N6/1P3P2/3RK3 b - - 0 1",
     "8/2p5/3p4/KP5r/1R3p1k/8/4P1P1/8 w - - 0 1",
     // From a real game: most black moves here lead to checkmate.
     "rnbk1b1r/pppp1ppp/7B/qN1PN3/2B1Q3/2P5/PP3PPP/R3K2R b KQ - 0 14",
@@ -182,10 +210,32 @@ const PRUNING_POSITIONS: [&str; 5] = [
 ];
 
 #[test]
+fn quiescence_pruning_does_not_change_the_score() {
+    let positions = [
+        "k7/8/2p5/3p4/8/8/8/3QK3 w - - 0 1",
+        "8/2p5/3p4/KP5r/1R3p1k/8/4P1P1/8 w - - 0 1",
+        // Few captures on purpose: without pruning, their number explodes.
+        "4k3/2p1n3/3p1b2/2P1p3/1N1P4/4B3/5P2/4K3 w - - 0 1",
+        "3rk3/1p3p2/2p1n3/3p4/2P1P3/1N6/1P3P2/3RK3 b - - 0 1",
+    ];
+    for fen in positions {
+        // Every position after one move, so that both sides and many captures are covered.
+        let pos = Position::from_fen(fen).expect("valid FEN");
+        for mv in generate_moves(&pos) {
+            let next_pos = pos.make_move(mv);
+            if next_pos.is_legal() {
+                let got = alpha_beta_negamax(&next_pos, 0, 0, -INFINITY, INFINITY);
+                assert_eq!(got, plain_quiescence(&next_pos), "{fen}, after {mv}");
+            }
+        }
+    }
+}
+
+#[test]
 fn pruning_does_not_change_the_score() {
     for fen in PRUNING_POSITIONS {
         let pos = Position::from_fen(fen).expect("valid FEN");
-        for depth in 1..=3 {
+        for depth in 1..=2 {
             let expected = plain_negamax(&pos, depth, 0);
             assert_eq!(search(fen, depth), expected, "{fen}, depth {depth}");
         }
@@ -196,15 +246,15 @@ fn pruning_does_not_change_the_score() {
 fn a_score_outside_the_window_stays_on_the_right_side() {
     for fen in PRUNING_POSITIONS {
         let pos = Position::from_fen(fen).expect("valid FEN");
-        let exact = plain_negamax(&pos, 3, 0);
+        let exact = plain_negamax(&pos, 2, 0);
 
-        let too_high = alpha_beta_negamax(&pos, 3, 0, exact - 200, exact - 100);
+        let too_high = alpha_beta_negamax(&pos, 2, 0, exact - 200, exact - 100);
         assert!(too_high >= exact - 100, "{fen}: got {too_high}");
 
-        let too_low = alpha_beta_negamax(&pos, 3, 0, exact + 100, exact + 200);
+        let too_low = alpha_beta_negamax(&pos, 2, 0, exact + 100, exact + 200);
         assert!(too_low <= exact + 100, "{fen}: got {too_low}");
 
-        let inside = alpha_beta_negamax(&pos, 3, 0, exact - 1, exact + 1);
+        let inside = alpha_beta_negamax(&pos, 2, 0, exact - 1, exact + 1);
         assert_eq!(inside, exact, "{fen}");
     }
 }
@@ -213,9 +263,9 @@ fn a_score_outside_the_window_stays_on_the_right_side() {
 fn best_move_reaches_the_best_score() {
     for fen in PRUNING_POSITIONS {
         let pos = Position::from_fen(fen).expect("valid FEN");
-        let mv = best_move(&pos, 3).expect("a legal move exists");
-        let score = -plain_negamax(&pos.make_move(mv), 2, 1);
-        assert_eq!(score, plain_negamax(&pos, 3, 0), "{fen}: played {mv}");
+        let mv = best_move(&pos, 2).expect("a legal move exists");
+        let score = -plain_negamax(&pos.make_move(mv), 1, 1);
+        assert_eq!(score, plain_negamax(&pos, 2, 0), "{fen}: played {mv}");
     }
 }
 
