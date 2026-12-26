@@ -17,7 +17,7 @@ pub fn alpha_beta_negamax(
     beta: Score,
 ) -> Score {
     if depth == 0 {
-        return evaluate(pos);
+        return quiescence(pos, alpha, beta);
     }
     let mut best = -INFINITY;
     let mut moves = generate_moves(pos);
@@ -43,6 +43,32 @@ pub fn alpha_beta_negamax(
             return -MATE + Score::from(ply);
         }
         return DRAW;
+    }
+    best
+}
+
+fn quiescence(pos: &Position, mut alpha: Score, beta: Score) -> Score {
+    let mut best = evaluate(pos);
+    if best >= beta {
+        return best;
+    }
+
+    alpha = alpha.max(best);
+    let mut moves = generate_moves(pos);
+    moves.sort_by_key(|&mv| -move_score(pos, mv));
+
+    for mv in moves {
+        if pos.piece_at(mv.to).is_none() {
+            continue;
+        }
+        let next_pos = pos.make_move(mv);
+        if next_pos.is_legal() {
+            best = best.max(-quiescence(&next_pos, -beta, -alpha));
+            alpha = alpha.max(best);
+            if alpha >= beta {
+                break;
+            }
+        }
     }
     best
 }
