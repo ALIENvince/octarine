@@ -1,6 +1,6 @@
 use crate::eval::{Score, evaluate, piece_value};
 use crate::movegen::generate_moves;
-use crate::moves::Move;
+use crate::moves::{Move, MoveKind};
 use crate::position::Position;
 
 const INFINITY: Score = Score::MAX;
@@ -54,11 +54,11 @@ pub fn best_move(pos: &Position, depth: u8) -> Option<Move> {
     let mut best_score = -INFINITY;
     let mut best_move = None;
     for mv in moves {
-        let next_move = pos.make_move(mv);
-        if !next_move.is_legal() {
+        let next_pos = pos.make_move(mv);
+        if !next_pos.is_legal() {
             continue;
         }
-        let score = -alpha_beta_negamax(&next_move, depth - 1, 1, -INFINITY, -best_score);
+        let score = -alpha_beta_negamax(&next_pos, depth - 1, 1, -INFINITY, -best_score);
         if score > best_score {
             best_score = score;
             best_move = Some(mv);
@@ -68,11 +68,18 @@ pub fn best_move(pos: &Position, depth: u8) -> Option<Move> {
 }
 
 fn move_score(pos: &Position, mv: Move) -> Score {
-    let Some((_, victim)) = pos.piece_at(mv.to) else {
-        return 0;
+    let capture_value = match pos.piece_at(mv.to) {
+        Some((_, victim)) => {
+            let (_, attacker) = pos
+                .piece_at(mv.from)
+                .expect("a move always starts from an occupied square");
+            piece_value(victim) * VICTIM_FACTOR - piece_value(attacker)
+        }
+        _ => 0,
     };
-    let (_, attacker) = pos
-        .piece_at(mv.from)
-        .expect("a move always starts from an occupied square");
-    piece_value(victim) * VICTIM_FACTOR - piece_value(attacker)
+    let promotion_value = match mv.kind {
+        MoveKind::Promotion(p) => piece_value(p),
+        _ => 0,
+    };
+    capture_value + promotion_value
 }
