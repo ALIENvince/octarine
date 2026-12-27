@@ -1,5 +1,6 @@
 use std::io::{self, BufRead, Write};
 
+use crate::game::Game;
 use crate::movegen::generate_moves;
 use crate::moves::Move;
 use crate::position::Position;
@@ -17,20 +18,22 @@ pub fn parse_move(pos: &Position, text: &str) -> Option<Move> {
 }
 
 #[must_use]
-pub fn parse_position(args: &str) -> Option<Position> {
+pub fn parse_position(args: &str) -> Option<Game> {
     let (left, right) = args.split_once("moves").unwrap_or((args, ""));
-    let mut pos = if left.trim() == "startpos" {
+    let pos = if left.trim() == "startpos" {
         Position::from_fen(START_FEN)?
     } else {
         let fen = left.strip_prefix("fen ")?;
         Position::from_fen(fen)?
     };
+    let mut game = Game::new(pos);
 
     for word in right.split_whitespace() {
-        let mv = parse_move(&pos, word)?;
-        pos = pos.make_move(mv);
+        let mv = parse_move(game.position(), word)?;
+        game.play(mv);
     }
-    Some(pos)
+
+    Some(game)
 }
 
 /// Reads UCI commands from `input` and answers on `output` until `quit`.
@@ -43,7 +46,7 @@ pub fn parse_position(args: &str) -> Option<Position> {
 ///
 /// Panics if `START_FEN` is invalid, which would be a bug.
 pub fn run(input: impl BufRead, mut output: impl Write) -> io::Result<()> {
-    let mut pos = Position::from_fen(START_FEN).expect("Valid FEN");
+    let mut game = Game::new(Position::from_fen(START_FEN).expect("Valid FEN"));
 
     for line in input.lines() {
         let line = line?;
@@ -58,14 +61,14 @@ pub fn run(input: impl BufRead, mut output: impl Write) -> io::Result<()> {
                 writeln!(output, "readyok")?;
             }
             "position" => {
-                if let Some(new_pos) = parse_position(arg) {
-                    pos = new_pos;
+                if let Some(new_game) = parse_position(arg) {
+                    game = new_game;
                 } else {
                     writeln!(output, "info string invalid position")?;
                 }
             }
             "go" => {
-                if let Some(mv) = best_move(&pos, DEPTH) {
+                if let Some(mv) = best_move(game.position(), DEPTH) {
                     writeln!(output, "bestmove {mv}")?;
                 } else {
                     writeln!(output, "bestmove 0000")?;
