@@ -66,7 +66,7 @@ fn parse_move_rejects_a_pinned_piece() {
 
 /// Runs `parse_position` and returns the FEN of the result, easier to compare.
 fn position_fen(args: &str) -> Option<String> {
-    parse_position(args).map(|pos| Position::to_fen(&pos))
+    parse_position(args).map(|game| Position::to_fen(game.position()))
 }
 
 #[test]
@@ -92,6 +92,14 @@ fn parse_position_reads_a_fen() {
 fn parse_position_plays_moves_after_a_fen() {
     let actual = position_fen("fen 4k3/8/8/8/8/8/8/4K2R w K - 0 1 moves e1g1");
     assert_eq!(actual.as_deref(), Some("4k3/8/8/8/8/8/8/5RK1 b - - 1 1"));
+}
+
+#[test]
+fn parse_position_records_one_hash_per_position() {
+    let game = parse_position("startpos moves g1f3 g8f6 f3g1 f6g8").expect("valid position");
+    let history = game.history();
+    assert_eq!(history.len(), 5);
+    assert_eq!(history[0], history[4]);
 }
 
 #[test]
