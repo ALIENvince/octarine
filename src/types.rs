@@ -22,6 +22,9 @@ pub enum CastleSide {
     King,
     Queen,
 }
+impl CastleSide {
+    pub const ALL: [Self; 2] = [Self::King, Self::Queen];
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Piece {
