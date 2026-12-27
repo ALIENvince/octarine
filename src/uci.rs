@@ -1,13 +1,46 @@
 use std::io::{self, BufRead, Write};
+use std::time::Duration;
 
 use crate::game::Game;
 use crate::movegen::generate_moves;
 use crate::moves::Move;
 use crate::position::Position;
-use crate::search::best_move;
+use crate::search::{Limits, best_move};
+use crate::types::Color;
 
 const START_FEN: &str = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 const DEPTH: u8 = 5;
+
+fn millis(ms: i64) -> Duration {
+    Duration::from_millis(u64::try_from(ms).unwrap_or(0))
+}
+
+#[must_use]
+pub fn go_budget(args: &str, side: Color) -> Option<Limits> {
+    let (time, inc) = match side {
+        Color::White => (go_value(args, "wtime"), go_value(args, "winc")),
+        Color::Black => (go_value(args, "btime"), go_value(args, "binc")),
+    };
+    let time = time?;
+    let inc = inc.unwrap_or(0);
+
+    let soft = time / 40 + inc / 2;
+    let hard = (soft * 4).min(time / 2);
+    let soft = soft.min(hard);
+
+    Some(Limits {
+        soft: millis(soft),
+        hard: millis(hard),
+    })
+}
+
+fn go_value(args: &str, name: &str) -> Option<i64> {
+    let mut words = args.split_whitespace();
+    words.find(|&word| word == name)?;
+    let time_word = words.next()?;
+
+    time_word.parse().ok()
+}
 
 #[must_use]
 pub fn parse_move(pos: &Position, text: &str) -> Option<Move> {

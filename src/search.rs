@@ -1,3 +1,5 @@
+use std::time::Duration;
+
 use crate::eval::{Score, evaluate, piece_value};
 use crate::game::Game;
 use crate::movegen::generate_moves;
@@ -9,6 +11,11 @@ const INFINITY: Score = Score::MAX;
 const MATE: Score = 100_000;
 const DRAW: Score = 0;
 const VICTIM_FACTOR: Score = 10;
+
+pub struct Limits {
+    pub soft: Duration,
+    pub hard: Duration,
+}
 
 #[must_use]
 pub fn alpha_beta_negamax(
