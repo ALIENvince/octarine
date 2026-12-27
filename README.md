@@ -60,3 +60,4 @@ Commits that contain work by Claude have a `Co-Authored-By: Claude` line. Withou
 
 - [Chess Programming Wiki](https://www.chessprogramming.org), the main reference for the algorithms
 - Piece-square tables from Tomasz Michniewski's [Simplified Evaluation Function](https://www.chessprogramming.org/Simplified_Evaluation_Function)
+- Zobrist keys generated with SplitMix64, from Sebastiano Vigna's [public domain C code](https://prng.di.unimi.it/splitmix64.c)
