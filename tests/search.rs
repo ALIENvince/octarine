@@ -5,16 +5,23 @@
 //! Mate and stalemate are tested separately, at the end of the file.
 
 use octarine::eval::{Score, evaluate};
+use octarine::game::Game;
 use octarine::movegen::generate_moves;
 use octarine::position::Position;
 use octarine::search::{alpha_beta_negamax, best_move};
+use octarine::zobrist::zobrist_hash;
 
 /// Wider than any score: with this window, alpha-beta must be exact.
 const INFINITY: Score = Score::MAX;
 
+/// Searches `pos` as the start of a game: no earlier position to repeat.
+fn alpha_beta(pos: &Position, depth: u8, ply: u8, alpha: Score, beta: Score) -> Score {
+    alpha_beta_negamax(pos, &mut vec![zobrist_hash(pos)], depth, ply, alpha, beta)
+}
+
 fn search(fen: &str, depth: u8) -> Score {
     let pos = Position::from_fen(fen).expect("valid FEN");
-    alpha_beta_negamax(&pos, depth, 0, -INFINITY, INFINITY)
+    alpha_beta(&pos, depth, 0, -INFINITY, INFINITY)
 }
 
 #[test]
@@ -126,7 +133,7 @@ fn stalemating_the_opponent_is_not_a_win() {
 /// The chosen move as "from" + "to", e.g. `"d1d5"`.
 fn best(fen: &str, depth: u8) -> Option<String> {
     let pos = Position::from_fen(fen).expect("valid FEN");
-    best_move(&pos, depth).map(|mv| mv.from.name() + &mv.to.name())
+    best_move(&Game::new(pos), depth).map(|mv| mv.from.name() + &mv.to.name())
 }
 
 #[test]
@@ -186,7 +193,7 @@ fn plain_quiescence(pos: &Position) -> Score {
 /// of captures would take too long. `quiescence_pruning_does_not_change_the_score` checks it.
 fn plain_negamax(pos: &Position, depth: u8, ply: u8) -> Score {
     if depth == 0 {
-        return alpha_beta_negamax(pos, 0, ply, -INFINITY, INFINITY);
+        return alpha_beta(pos, 0, ply, -INFINITY, INFINITY);
     }
     generate_moves(pos)
         .into_iter()
@@ -195,7 +202,7 @@ fn plain_negamax(pos: &Position, depth: u8, ply: u8) -> Score {
         .map(|next_pos| -plain_negamax(&next_pos, depth - 1, ply + 1))
         .max()
         // No legal move: let the engine tell checkmate from stalemate.
-        .unwrap_or_else(|| alpha_beta_negamax(pos, depth, ply, -INFINITY, INFINITY))
+        .unwrap_or_else(|| alpha_beta(pos, depth, ply, -INFINITY, INFINITY))
 }
 
 const PRUNING_POSITIONS: [&str; 5] = [
@@ -224,7 +231,7 @@ fn quiescence_pruning_does_not_change_the_score() {
         for mv in generate_moves(&pos) {
             let next_pos = pos.make_move(mv);
             if next_pos.is_legal() {
-                let got = alpha_beta_negamax(&next_pos, 0, 0, -INFINITY, INFINITY);
+                let got = alpha_beta(&next_pos, 0, 0, -INFINITY, INFINITY);
                 assert_eq!(got, plain_quiescence(&next_pos), "{fen}, after {mv}");
             }
         }
@@ -248,13 +255,13 @@ fn a_score_outside_the_window_stays_on_the_right_side() {
         let pos = Position::from_fen(fen).expect("valid FEN");
         let exact = plain_negamax(&pos, 2, 0);
 
-        let too_high = alpha_beta_negamax(&pos, 2, 0, exact - 200, exact - 100);
+        let too_high = alpha_beta(&pos, 2, 0, exact - 200, exact - 100);
         assert!(too_high >= exact - 100, "{fen}: got {too_high}");
 
-        let too_low = alpha_beta_negamax(&pos, 2, 0, exact + 100, exact + 200);
+        let too_low = alpha_beta(&pos, 2, 0, exact + 100, exact + 200);
         assert!(too_low <= exact + 100, "{fen}: got {too_low}");
 
-        let inside = alpha_beta_negamax(&pos, 2, 0, exact - 1, exact + 1);
+        let inside = alpha_beta(&pos, 2, 0, exact - 1, exact + 1);
         assert_eq!(inside, exact, "{fen}");
     }
 }
@@ -263,7 +270,7 @@ fn a_score_outside_the_window_stays_on_the_right_side() {
 fn best_move_reaches_the_best_score() {
     for fen in PRUNING_POSITIONS {
         let pos = Position::from_fen(fen).expect("valid FEN");
-        let mv = best_move(&pos, 2).expect("a legal move exists");
+        let mv = best_move(&Game::new(pos), 2).expect("a legal move exists");
         let score = -plain_negamax(&pos.make_move(mv), 1, 1);
         assert_eq!(score, plain_negamax(&pos, 2, 0), "{fen}: played {mv}");
     }
@@ -271,12 +278,12 @@ fn best_move_reaches_the_best_score() {
 
 /// Plays `best_move` for both sides and counts the half-moves until the game ends.
 fn plies_until_the_end(fen: &str, depth: u8) -> Option<u32> {
-    let mut pos = Position::from_fen(fen).expect("valid FEN");
+    let mut game = Game::new(Position::from_fen(fen).expect("valid FEN"));
     for plies in 0..20 {
-        let Some(mv) = best_move(&pos, depth) else {
+        let Some(mv) = best_move(&game, depth) else {
             return Some(plies);
         };
-        pos = pos.make_move(mv);
+        game.play(mv);
     }
     None
 }
