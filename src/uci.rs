@@ -68,7 +68,7 @@ pub fn run(input: impl BufRead, mut output: impl Write) -> io::Result<()> {
                 }
             }
             "go" => {
-                if let Some(mv) = best_move(game.position(), DEPTH) {
+                if let Some(mv) = best_move(&game, DEPTH) {
                     writeln!(output, "bestmove {mv}")?;
                 } else {
                     writeln!(output, "bestmove 0000")?;

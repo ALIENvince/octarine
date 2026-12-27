@@ -1,7 +1,9 @@
 use crate::eval::{Score, evaluate, piece_value};
+use crate::game::Game;
 use crate::movegen::generate_moves;
 use crate::moves::{Move, MoveKind};
 use crate::position::Position;
+use crate::zobrist::zobrist_hash;
 
 const INFINITY: Score = Score::MAX;
 const MATE: Score = 100_000;
@@ -11,27 +13,38 @@ const VICTIM_FACTOR: Score = 10;
 #[must_use]
 pub fn alpha_beta_negamax(
     pos: &Position,
+    history: &mut Vec<u64>,
     depth: u8,
     ply: u8,
     mut alpha: Score,
     beta: Score,
 ) -> Score {
+    if let Some((last, old_history)) = history.split_last()
+        && old_history.contains(last)
+    {
+        return DRAW;
+    }
+
     if depth == 0 {
         return quiescence(pos, alpha, beta);
     }
+
     let mut best = -INFINITY;
     let mut moves = generate_moves(pos);
     moves.sort_by_key(|&mv| -move_score(pos, mv));
     for mv in moves {
         let next_pos = pos.make_move(mv);
         if next_pos.is_legal() {
+            history.push(zobrist_hash(&next_pos));
             best = best.max(-alpha_beta_negamax(
                 &next_pos,
+                history,
                 depth - 1,
                 ply + 1,
                 -beta,
                 -alpha,
             ));
+            history.pop();
             alpha = alpha.max(best);
             if alpha >= beta {
                 break;
@@ -74,7 +87,9 @@ fn quiescence(pos: &Position, mut alpha: Score, beta: Score) -> Score {
 }
 
 #[must_use]
-pub fn best_move(pos: &Position, depth: u8) -> Option<Move> {
+pub fn best_move(game: &Game, depth: u8) -> Option<Move> {
+    let pos = game.position();
+    let mut history = game.history().to_vec();
     let mut moves = generate_moves(pos);
     moves.sort_by_key(|&mv| -move_score(pos, mv));
     let mut best_score = -INFINITY;
@@ -84,7 +99,16 @@ pub fn best_move(pos: &Position, depth: u8) -> Option<Move> {
         if !next_pos.is_legal() {
             continue;
         }
-        let score = -alpha_beta_negamax(&next_pos, depth - 1, 1, -INFINITY, -best_score);
+        history.push(zobrist_hash(&next_pos));
+        let score = -alpha_beta_negamax(
+            &next_pos,
+            &mut history,
+            depth - 1,
+            1,
+            -INFINITY,
+            -best_score,
+        );
+        history.pop();
         if score > best_score {
             best_score = score;
             best_move = Some(mv);
