@@ -4,6 +4,7 @@ use crate::movegen::generate_moves;
 use crate::position::Position;
 pub mod attacks;
 pub mod eval;
+pub mod game;
 pub mod movegen;
 pub mod moves;
 pub mod position;
