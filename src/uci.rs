@@ -107,7 +107,7 @@ pub fn run(input: impl BufRead, mut output: impl Write) -> io::Result<()> {
                 let mv = if let Some(budget) = go_budget(arg, side) {
                     iterative_deepening(&game, MAX_DEPTH, &budget)
                 } else {
-                    best_move(&game, DEPTH)
+                    best_move(&game, DEPTH, None)
                 };
 
                 if let Some(mv) = mv {
