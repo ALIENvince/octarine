@@ -1,4 +1,4 @@
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use crate::eval::{Score, evaluate, piece_value};
 use crate::game::Game;
@@ -88,6 +88,18 @@ fn quiescence(pos: &Position, mut alpha: Score, beta: Score) -> Score {
             if alpha >= beta {
                 break;
             }
+        }
+    }
+    best
+}
+
+#[must_use]
+pub fn iterative_deepening(game: &Game, max_depth: u8, limits: &Limits) -> Option<Move> {
+    let start = Instant::now();
+    let mut best = best_move(game, 1);
+    for depth in 2..=max_depth {
+        if start.elapsed() <= limits.soft {
+            best = best_move(game, depth);
         }
     }
     best

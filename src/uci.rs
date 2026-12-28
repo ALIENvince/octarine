@@ -5,11 +5,12 @@ use crate::game::Game;
 use crate::movegen::generate_moves;
 use crate::moves::Move;
 use crate::position::Position;
-use crate::search::{Limits, best_move};
+use crate::search::{Limits, best_move, iterative_deepening};
 use crate::types::Color;
 
 const START_FEN: &str = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 const DEPTH: u8 = 5;
+const MAX_DEPTH: u8 = 64;
 
 fn millis(ms: i64) -> Duration {
     Duration::from_millis(u64::try_from(ms).unwrap_or(0))
@@ -101,7 +102,15 @@ pub fn run(input: impl BufRead, mut output: impl Write) -> io::Result<()> {
                 }
             }
             "go" => {
-                if let Some(mv) = best_move(&game, DEPTH) {
+                let side = game.position().side_to_move();
+
+                let mv = if let Some(budget) = go_budget(arg, side) {
+                    iterative_deepening(&game, MAX_DEPTH, &budget)
+                } else {
+                    best_move(&game, DEPTH)
+                };
+
+                if let Some(mv) = mv {
                     writeln!(output, "bestmove {mv}")?;
                 } else {
                     writeln!(output, "bestmove 0000")?;
