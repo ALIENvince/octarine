@@ -1,0 +1,57 @@
+//! Tests for `iterative_deepening`: it must go deeper while time remains, and stop once it is spent.
+
+use std::time::{Duration, Instant};
+
+use octarine::game::Game;
+use octarine::position::Position;
+use octarine::search::{Limits, best_move, iterative_deepening};
+
+const KIWIPETE: &str = "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1";
+/// White mates in two moves (three plies): Ra7 or Rb7 first, then the other rook on the back rank.
+const MATE_IN_TWO: &str = "7k/8/8/8/8/8/R7/1R4K1 w - - 0 1";
+const STALEMATE: &str = "7k/5Q2/6K1/8/8/8/8/8 b - - 0 1";
+const CHECKMATE: &str = "7k/6Q1/6K1/8/8/8/8/8 b - - 0 1";
+
+fn game(fen: &str) -> Game {
+    Game::new(Position::from_fen(fen).expect("valid FEN"))
+}
+
+fn limits(soft: Duration) -> Limits {
+    Limits { soft, hard: soft }
+}
+
+#[test]
+fn reaches_the_maximum_depth_when_there_is_time() {
+    let game = game(MATE_IN_TWO);
+    let shallow = best_move(&game, 1);
+    let deep = best_move(&game, 3);
+    assert_ne!(shallow, deep, "the position must tell the depths apart");
+
+    let found = iterative_deepening(&game, 3, &limits(Duration::from_secs(60)));
+    assert_eq!(found, deep);
+}
+
+#[test]
+fn plays_the_depth_one_move_without_any_time() {
+    let game = game(MATE_IN_TWO);
+    let found = iterative_deepening(&game, 3, &limits(Duration::ZERO));
+    assert!(found.is_some());
+    assert_eq!(found, best_move(&game, 1));
+}
+
+#[test]
+fn stops_long_before_the_maximum_depth_when_time_is_spent() {
+    let start = Instant::now();
+    let found = iterative_deepening(&game(KIWIPETE), 50, &limits(Duration::from_millis(1)));
+    assert!(found.is_some());
+    // Loose on purpose: the depth in progress is allowed to finish.
+    assert!(start.elapsed() < Duration::from_secs(10));
+}
+
+#[test]
+fn finds_no_move_when_the_game_is_over() {
+    for fen in [STALEMATE, CHECKMATE] {
+        let found = iterative_deepening(&game(fen), 5, &limits(Duration::from_secs(1)));
+        assert_eq!(found, None, "{fen}");
+    }
+}
