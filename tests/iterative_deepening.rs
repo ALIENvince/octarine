@@ -23,8 +23,8 @@ fn limits(soft: Duration) -> Limits {
 #[test]
 fn reaches_the_maximum_depth_when_there_is_time() {
     let game = game(MATE_IN_TWO);
-    let shallow = best_move(&game, 1);
-    let deep = best_move(&game, 3);
+    let shallow = best_move(&game, 1, None);
+    let deep = best_move(&game, 3, None);
     assert_ne!(shallow, deep, "the position must tell the depths apart");
 
     let found = iterative_deepening(&game, 3, &limits(Duration::from_secs(60)));
@@ -36,7 +36,7 @@ fn plays_the_depth_one_move_without_any_time() {
     let game = game(MATE_IN_TWO);
     let found = iterative_deepening(&game, 3, &limits(Duration::ZERO));
     assert!(found.is_some());
-    assert_eq!(found, best_move(&game, 1));
+    assert_eq!(found, best_move(&game, 1, None));
 }
 
 #[test]
@@ -44,7 +44,7 @@ fn stops_long_before_the_maximum_depth_when_time_is_spent() {
     let start = Instant::now();
     let found = iterative_deepening(&game(KIWIPETE), 50, &limits(Duration::from_millis(1)));
     assert!(found.is_some());
-    // Loose on purpose: the depth in progress is allowed to finish.
+    // Loose on purpose: test machines can be slow.
     assert!(start.elapsed() < Duration::from_secs(10));
 }
 

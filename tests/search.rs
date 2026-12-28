@@ -16,7 +16,16 @@ const INFINITY: Score = Score::MAX;
 
 /// Searches `pos` as the start of a game: no earlier position to repeat.
 fn alpha_beta(pos: &Position, depth: u8, ply: u8, alpha: Score, beta: Score) -> Score {
-    alpha_beta_negamax(pos, &mut vec![zobrist_hash(pos)], depth, ply, alpha, beta)
+    alpha_beta_negamax(
+        pos,
+        &mut vec![zobrist_hash(pos)],
+        depth,
+        ply,
+        alpha,
+        beta,
+        None,
+    )
+    .expect("no hard limit, never interrupted")
 }
 
 fn search(fen: &str, depth: u8) -> Score {
@@ -133,7 +142,7 @@ fn stalemating_the_opponent_is_not_a_win() {
 /// The chosen move as "from" + "to", e.g. `"d1d5"`.
 fn best(fen: &str, depth: u8) -> Option<String> {
     let pos = Position::from_fen(fen).expect("valid FEN");
-    best_move(&Game::new(pos), depth).map(|mv| mv.from.name() + &mv.to.name())
+    best_move(&Game::new(pos), depth, None).map(|mv| mv.from.name() + &mv.to.name())
 }
 
 #[test]
@@ -270,7 +279,7 @@ fn a_score_outside_the_window_stays_on_the_right_side() {
 fn best_move_reaches_the_best_score() {
     for fen in PRUNING_POSITIONS {
         let pos = Position::from_fen(fen).expect("valid FEN");
-        let mv = best_move(&Game::new(pos), 2).expect("a legal move exists");
+        let mv = best_move(&Game::new(pos), 2, None).expect("a legal move exists");
         let score = -plain_negamax(&pos.make_move(mv), 1, 1);
         assert_eq!(score, plain_negamax(&pos, 2, 0), "{fen}: played {mv}");
     }
@@ -280,7 +289,7 @@ fn best_move_reaches_the_best_score() {
 fn plies_until_the_end(fen: &str, depth: u8) -> Option<u32> {
     let mut game = Game::new(Position::from_fen(fen).expect("valid FEN"));
     for plies in 0..20 {
-        let Some(mv) = best_move(&game, depth) else {
+        let Some(mv) = best_move(&game, depth, None) else {
             return Some(plies);
         };
         game.play(mv);

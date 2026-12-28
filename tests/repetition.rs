@@ -21,7 +21,8 @@ fn game(args: &str) -> Game {
 }
 
 fn score(pos: &Position, history: &mut Vec<u64>, depth: u8) -> Score {
-    alpha_beta_negamax(pos, history, depth, 1, -INFINITY, INFINITY)
+    alpha_beta_negamax(pos, history, depth, 1, -INFINITY, INFINITY, None)
+        .expect("no hard limit, never interrupted")
 }
 
 #[test]
@@ -54,7 +55,7 @@ fn the_search_leaves_the_history_unchanged() {
     let expected = vec![1, 2, zobrist_hash(&pos)];
     let mut history = expected.clone();
     // A narrow window forces cutoffs.
-    let _ = alpha_beta_negamax(&pos, &mut history, 3, 0, -1, 1);
+    let _ = alpha_beta_negamax(&pos, &mut history, 3, 0, -1, 1, None);
     assert_eq!(history, expected);
 }
 
@@ -62,7 +63,7 @@ fn the_search_leaves_the_history_unchanged() {
 fn the_losing_side_repeats() {
     let game = game(&format!("fen {ROOK_DOWN} moves h1g1 b7b6 g1h1 b6b7"));
     for depth in 1..=4 {
-        let mv = best_move(&game, depth).expect("a legal move exists");
+        let mv = best_move(&game, depth, None).expect("a legal move exists");
         assert_eq!(mv.to_string(), "h1g1", "depth {depth}");
     }
 }
@@ -71,7 +72,7 @@ fn the_losing_side_repeats() {
 fn the_winning_side_does_not_repeat() {
     let game = game(&format!("fen {ROOK_DOWN} moves h1g1 b7b6 g1h1"));
     for depth in 1..=4 {
-        let mv = best_move(&game, depth).expect("a legal move exists");
+        let mv = best_move(&game, depth, None).expect("a legal move exists");
         assert_ne!(mv.to_string(), "b6b7", "depth {depth}");
     }
 }
