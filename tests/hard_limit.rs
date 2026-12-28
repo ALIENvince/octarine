@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 use octarine::eval::Score;
 use octarine::game::Game;
 use octarine::position::Position;
-use octarine::search::{Limits, alpha_beta_negamax, best_move, iterative_deepening};
+use octarine::search::{Limits, Searcher, best_move, iterative_deepening};
 use octarine::zobrist::zobrist_hash;
 
 const INFINITY: Score = Score::MAX;
@@ -34,18 +34,10 @@ fn an_interrupted_search_has_no_result() {
 fn an_interrupted_search_leaves_the_history_unchanged() {
     let pos = position();
     let expected = vec![1, 2, zobrist_hash(&pos)];
-    let mut history = expected.clone();
-    let score = alpha_beta_negamax(
-        &pos,
-        &mut history,
-        ENDLESS,
-        0,
-        -INFINITY,
-        INFINITY,
-        Some(deadline()),
-    );
+    let mut searcher = Searcher::new(expected.clone(), Some(deadline()));
+    let score = searcher.alpha_beta_negamax(&pos, ENDLESS, 0, -INFINITY, INFINITY);
     assert_eq!(score, None);
-    assert_eq!(history, expected);
+    assert_eq!(searcher.history(), expected);
 }
 
 #[test]

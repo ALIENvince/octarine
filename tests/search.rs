@@ -8,7 +8,7 @@ use octarine::eval::{Score, evaluate};
 use octarine::game::Game;
 use octarine::movegen::generate_moves;
 use octarine::position::Position;
-use octarine::search::{alpha_beta_negamax, best_move};
+use octarine::search::{Searcher, best_move};
 use octarine::zobrist::zobrist_hash;
 
 /// Wider than any score: with this window, alpha-beta must be exact.
@@ -16,16 +16,9 @@ const INFINITY: Score = Score::MAX;
 
 /// Searches `pos` as the start of a game: no earlier position to repeat.
 fn alpha_beta(pos: &Position, depth: u8, ply: u8, alpha: Score, beta: Score) -> Score {
-    alpha_beta_negamax(
-        pos,
-        &mut vec![zobrist_hash(pos)],
-        depth,
-        ply,
-        alpha,
-        beta,
-        None,
-    )
-    .expect("no hard limit, never interrupted")
+    Searcher::new(vec![zobrist_hash(pos)], None)
+        .alpha_beta_negamax(pos, depth, ply, alpha, beta)
+        .expect("no hard limit, never interrupted")
 }
 
 fn search(fen: &str, depth: u8) -> Score {

@@ -4,7 +4,7 @@
 use octarine::eval::Score;
 use octarine::game::Game;
 use octarine::position::Position;
-use octarine::search::{alpha_beta_negamax, best_move};
+use octarine::search::{Searcher, best_move};
 use octarine::uci::parse_position;
 use octarine::zobrist::zobrist_hash;
 
@@ -20,8 +20,9 @@ fn game(args: &str) -> Game {
     parse_position(args).expect("valid position")
 }
 
-fn score(pos: &Position, history: &mut Vec<u64>, depth: u8) -> Score {
-    alpha_beta_negamax(pos, history, depth, 1, -INFINITY, INFINITY, None)
+fn score(pos: &Position, history: Vec<u64>, depth: u8) -> Score {
+    Searcher::new(history, None)
+        .alpha_beta_negamax(pos, depth, 1, -INFINITY, INFINITY)
         .expect("no hard limit, never interrupted")
 }
 
@@ -32,7 +33,7 @@ fn a_position_seen_before_is_a_draw_at_every_depth() {
     for depth in 0..=3 {
         // 1 and 2 stand for two other positions.
         assert_eq!(
-            score(&pos, &mut vec![hash, 1, 2, hash], depth),
+            score(&pos, vec![hash, 1, 2, hash], depth),
             0,
             "depth {depth}"
         );
@@ -44,7 +45,7 @@ fn a_position_seen_for_the_first_time_is_not_a_draw() {
     let pos = position(ROOK_DOWN);
     let hash = zobrist_hash(&pos);
     for depth in 0..=3 {
-        let got = score(&pos, &mut vec![1, 2, hash], depth);
+        let got = score(&pos, vec![1, 2, hash], depth);
         assert!(got < -300, "depth {depth}: got {got}");
     }
 }
@@ -53,10 +54,10 @@ fn a_position_seen_for_the_first_time_is_not_a_draw() {
 fn the_search_leaves_the_history_unchanged() {
     let pos = position("r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1");
     let expected = vec![1, 2, zobrist_hash(&pos)];
-    let mut history = expected.clone();
+    let mut searcher = Searcher::new(expected.clone(), None);
     // A narrow window forces cutoffs.
-    let _ = alpha_beta_negamax(&pos, &mut history, 3, 0, -1, 1, None);
-    assert_eq!(history, expected);
+    let _ = searcher.alpha_beta_negamax(&pos, 3, 0, -1, 1);
+    assert_eq!(searcher.history(), expected);
 }
 
 #[test]
