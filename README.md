@@ -8,10 +8,11 @@ It is a personal project to learn Rust and chess programming, so the code favors
 
 - Bitboard move generation, checked with [perft](https://www.chessprogramming.org/Perft)
 - Alpha-beta search with move ordering, quiescence search and repetition detection
+- Iterative deepening with time management: a soft limit between depths, a hard limit inside the search
 - Evaluation based on material and piece-square tables
 - UCI protocol, to play in any compatible chess interface
 
-The engine currently searches to a fixed depth.
+Without a clock, the engine searches to a fixed depth.
 
 ## Strength
 
@@ -23,12 +24,13 @@ Elo gain of each version against the previous one, measured by playing matches w
 | 0.2.1 | Pruning at the root | same strength, about 3 times faster |
 | 0.3.0 | Quiescence search | +258 ± 37 |
 | 0.3.1 | Repetition detection | +12 ± 22 (not confirmed) |
+| 0.4.0 | Time management | +137 ± 39 |
 
 For reference, version 0.3.0 scored 78 % over 100 games against Stockfish limited to 1350 Elo.
 
 ## Roadmap
 
-- [ ] Time management: search deeper and deeper until the time for the move is spent
+- [x] Time management: search deeper and deeper until the time for the move is spent
 - [ ] Transposition table
 - [ ] Better evaluation: king table for endgames, pawn structure, king safety
 - [ ] Speed: benchmarks first, then optimizations such as magic bitboards and a compact move encoding
