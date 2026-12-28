@@ -10,6 +10,7 @@ pub mod moves;
 pub mod position;
 pub mod psqt;
 pub mod search;
+pub mod tt;
 pub mod types;
 pub mod uci;
 pub mod zobrist;
