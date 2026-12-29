@@ -10,6 +10,7 @@ use crate::zobrist::zobrist_hash;
 
 const INFINITY: Score = Score::MAX;
 const MATE: Score = 100_000;
+const MATE_THRESHOLD: Score = MATE - 255;
 const DRAW: Score = 0;
 const VICTIM_FACTOR: Score = 10;
 const TABLE_SIZE: usize = 1 << 20;
@@ -98,10 +99,12 @@ impl Searcher {
         }
 
         if let Some(&hash) = self.history.last()
-            && let Some(entry) = self.table.get(hash)
-            && let Some(score) = entry.usable_score(depth, alpha, beta)
+            && let Some(mut entry) = self.table.get(hash)
         {
-            return Some(score);
+            entry.score = score_from_tt(entry.score, ply);
+            if let Some(score) = entry.usable_score(depth, alpha, beta) {
+                return Some(score);
+            }
         }
 
         let mut best = -INFINITY;
@@ -134,13 +137,33 @@ impl Searcher {
             self.table.store(Entry {
                 hash,
                 depth,
-                score: best,
+                score: score_to_tt(best, ply),
                 bound,
             });
         }
 
         Some(best)
     }
+}
+
+fn score_to_tt(score: Score, ply: u8) -> Score {
+    if score >= MATE_THRESHOLD {
+        return score + Score::from(ply);
+    }
+    if score <= -MATE_THRESHOLD {
+        return score - Score::from(ply);
+    }
+    score
+}
+
+fn score_from_tt(score: Score, ply: u8) -> Score {
+    if score >= MATE_THRESHOLD {
+        return score - Score::from(ply);
+    }
+    if score <= -MATE_THRESHOLD {
+        return score + Score::from(ply);
+    }
+    score
 }
 
 #[must_use]
