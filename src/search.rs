@@ -8,10 +8,11 @@ use crate::position::Position;
 use crate::tt::{Bound, Entry, TranspositionTable};
 use crate::zobrist::zobrist_hash;
 
+const DRAW: Score = 0;
 const INFINITY: Score = Score::MAX;
 const MATE: Score = 100_000;
 const MATE_THRESHOLD: Score = MATE - 255;
-const DRAW: Score = 0;
+const MAX_PLY: usize = 256;
 const VICTIM_FACTOR: Score = 10;
 
 pub struct Limits {
@@ -23,6 +24,7 @@ pub struct Searcher<'table> {
     history: Vec<u64>,
     hard_limit: Option<Instant>,
     table: &'table mut TranspositionTable,
+    killers: [[Option<Move>; 2]; MAX_PLY],
 }
 impl<'table> Searcher<'table> {
     #[must_use]
@@ -35,12 +37,21 @@ impl<'table> Searcher<'table> {
             history,
             hard_limit,
             table,
+            killers: [[None; 2]; MAX_PLY],
         }
     }
 
     #[must_use]
     pub fn history(&self) -> &[u64] {
         &self.history
+    }
+
+    fn store_killer(&mut self, ply: u8, mv: Move) {
+        let row = &mut self.killers[usize::from(ply)];
+        if row[0] != Some(mv) {
+            row[1] = row[0];
+            row[0] = Some(mv);
+        }
     }
 
     fn quiescence(&self, pos: &Position, mut alpha: Score, beta: Score) -> Option<Score> {
@@ -117,7 +128,13 @@ impl<'table> Searcher<'table> {
         let mut moves = generate_moves(pos);
         let mut best_move = None;
 
-        moves.sort_by_key(|&mv| (Some(mv) != tt_move, -move_score(pos, mv)));
+        moves.sort_by_key(|&mv| {
+            (
+                Some(mv) != tt_move,
+                -move_score(pos, mv),
+                !self.killers[usize::from(ply)].contains(&Some(mv)),
+            )
+        });
 
         for mv in moves {
             let next_pos = pos.make_move(mv);
@@ -133,6 +150,9 @@ impl<'table> Searcher<'table> {
                 }
                 alpha = alpha.max(best);
                 if alpha >= beta {
+                    if is_quiet(pos, mv) {
+                        self.store_killer(ply, mv);
+                    }
                     break;
                 }
             }
@@ -254,6 +274,13 @@ pub fn best_move(
 ) -> Option<Move> {
     let mut searcher = Searcher::new(game.history().to_vec(), hard_limit, table);
     searcher.best_move(game.position(), depth)
+}
+
+fn is_quiet(pos: &Position, mv: Move) -> bool {
+    matches!(
+        mv.kind,
+        MoveKind::Normal | MoveKind::Double | MoveKind::Castle(_)
+    ) && pos.piece_at(mv.to).is_none()
 }
 
 fn move_score(pos: &Position, mv: Move) -> Score {
