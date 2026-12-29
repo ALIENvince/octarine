@@ -138,6 +138,14 @@ impl Position {
     }
 
     #[must_use]
+    pub fn make_null_move(&self) -> Self {
+        let mut next = *self;
+        next.enpassant = None;
+        next.side_to_move = self.side_to_move().opposite();
+        next
+    }
+
+    #[must_use]
     pub fn pieces(&self, color: Color, piece: Piece) -> BitBoard {
         self.pieces[color as usize][piece as usize]
     }
