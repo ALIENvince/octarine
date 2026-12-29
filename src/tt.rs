@@ -61,6 +61,10 @@ impl TranspositionTable {
         hash as usize % self.entries.len()
     }
 
+    pub fn clear(&mut self) {
+        self.entries.fill(None);
+    }
+
     pub fn store(&mut self, entry: Entry) {
         let index = self.index(entry.hash);
         self.entries[index] = Some(entry);

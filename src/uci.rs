@@ -1,6 +1,7 @@
 use std::io::{self, BufRead, Write};
 use std::time::Duration;
 
+use crate::engine::{Engine, START_FEN};
 use crate::game::Game;
 use crate::movegen::generate_moves;
 use crate::moves::Move;
@@ -8,7 +9,6 @@ use crate::position::Position;
 use crate::search::{Limits, best_move, iterative_deepening};
 use crate::types::Color;
 
-const START_FEN: &str = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 const DEPTH: u8 = 5;
 const MAX_DEPTH: u8 = 64;
 
@@ -80,7 +80,7 @@ pub fn parse_position(args: &str) -> Option<Game> {
 ///
 /// Panics if `START_FEN` is invalid, which would be a bug.
 pub fn run(input: impl BufRead, mut output: impl Write) -> io::Result<()> {
-    let mut game = Game::new(Position::from_fen(START_FEN).expect("Valid FEN"));
+    let mut engine = Engine::new();
 
     for line in input.lines() {
         let line = line?;
@@ -94,20 +94,23 @@ pub fn run(input: impl BufRead, mut output: impl Write) -> io::Result<()> {
             "isready" => {
                 writeln!(output, "readyok")?;
             }
+            "ucinewgame" => {
+                engine.table.clear();
+            }
             "position" => {
                 if let Some(new_game) = parse_position(arg) {
-                    game = new_game;
+                    engine.game = new_game;
                 } else {
                     writeln!(output, "info string invalid position")?;
                 }
             }
             "go" => {
-                let side = game.position().side_to_move();
+                let side = engine.game.position().side_to_move();
 
                 let mv = if let Some(budget) = go_budget(arg, side) {
-                    iterative_deepening(&game, MAX_DEPTH, &budget)
+                    iterative_deepening(&engine.game, MAX_DEPTH, &budget, &mut engine.table)
                 } else {
-                    best_move(&game, DEPTH, None)
+                    best_move(&engine.game, DEPTH, None, &mut engine.table)
                 };
 
                 if let Some(mv) = mv {

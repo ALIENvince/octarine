@@ -1,5 +1,6 @@
 //! octarine — a lightweight bitboard chess engine.
 pub mod attacks;
+pub mod engine;
 pub mod eval;
 pub mod game;
 pub mod movegen;
