@@ -133,9 +133,10 @@ impl<'table> Searcher<'table> {
         ply: u8,
         alpha: Score,
         beta: Score,
+        can_null: bool,
     ) -> Option<Score> {
         self.history.push(zobrist_hash(next_pos));
-        let score = self.alpha_beta_negamax(next_pos, depth - 1, ply + 1, -beta, -alpha);
+        let score = self.alpha_beta_negamax(next_pos, depth - 1, ply + 1, -beta, -alpha, can_null);
         self.history.pop();
         let score = -score?;
         Some(score)
@@ -156,6 +157,7 @@ impl<'table> Searcher<'table> {
         ply: u8,
         mut alpha: Score,
         beta: Score,
+        can_null: bool,
     ) -> Option<Score> {
         if self.is_time_up() {
             return None;
@@ -179,6 +181,20 @@ impl<'table> Searcher<'table> {
             tt_move = Some(entry.best_move);
         }
 
+        if can_null
+            && depth >= 3
+            && !pos.is_in_check(pos.side_to_move())
+            && pos.has_non_pawn_material(pos.side_to_move())
+            && evaluate(pos) >= beta
+        {
+            let next = pos.make_null_move();
+            let null_move_score =
+                self.search_child(&next, depth - 2, ply, beta - 1, beta, false)?;
+            if null_move_score >= beta {
+                return Some(beta);
+            }
+        }
+
         let mut best = -INFINITY;
         let mut moves = generate_moves(pos);
         let mut best_move = None;
@@ -190,7 +206,7 @@ impl<'table> Searcher<'table> {
             if !next_pos.is_legal() {
                 continue;
             }
-            let score = self.search_child(&next_pos, depth, ply, alpha, beta)?;
+            let score = self.search_child(&next_pos, depth, ply, alpha, beta, true)?;
             if score > best {
                 best = score;
                 best_move = Some(mv);
@@ -231,7 +247,7 @@ impl<'table> Searcher<'table> {
             if !next_pos.is_legal() {
                 continue;
             }
-            let score = self.search_child(&next_pos, depth, 0, best_score, INFINITY)?;
+            let score = self.search_child(&next_pos, depth, 0, best_score, INFINITY, true)?;
             if score > best_score {
                 best_score = score;
                 best_move = Some(mv);
