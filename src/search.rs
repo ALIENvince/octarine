@@ -50,11 +50,33 @@ impl<'table> Searcher<'table> {
         self.hard_limit.is_some_and(|limit| limit <= Instant::now())
     }
 
+    fn sort_moves(&self, moves: &mut [Move], tt_move: Option<Move>, pos: &Position, ply: u8) {
+        moves.sort_by_key(|&mv| {
+            (
+                Some(mv) != tt_move,
+                -move_score(pos, mv),
+                !self.killers[usize::from(ply)].contains(&Some(mv)),
+            )
+        });
+    }
+
     fn store_killer(&mut self, ply: u8, mv: Move) {
         let row = &mut self.killers[usize::from(ply)];
         if row[0] != Some(mv) {
             row[1] = row[0];
             row[0] = Some(mv);
+        }
+    }
+
+    fn store_entry(&mut self, depth: u8, score: Score, ply: u8, bound: Bound, best_move: Move) {
+        if let Some(&hash) = self.history.last() {
+            self.table.store(Entry {
+                hash,
+                depth,
+                score: score_to_tt(score, ply),
+                bound,
+                best_move,
+            });
         }
     }
 
@@ -86,6 +108,21 @@ impl<'table> Searcher<'table> {
             }
         }
         Some(best)
+    }
+
+    fn search_child(
+        &mut self,
+        next_pos: &Position,
+        depth: u8,
+        ply: u8,
+        alpha: Score,
+        beta: Score,
+    ) -> Option<Score> {
+        self.history.push(zobrist_hash(next_pos));
+        let score = self.alpha_beta_negamax(next_pos, depth - 1, ply + 1, -beta, -alpha);
+        self.history.pop();
+        let score = -score?;
+        Some(score)
     }
 
     #[must_use]
@@ -128,22 +165,11 @@ impl<'table> Searcher<'table> {
         let mut moves = generate_moves(pos);
         let mut best_move = None;
 
-        moves.sort_by_key(|&mv| {
-            (
-                Some(mv) != tt_move,
-                -move_score(pos, mv),
-                !self.killers[usize::from(ply)].contains(&Some(mv)),
-            )
-        });
-
+        self.sort_moves(&mut moves, tt_move, pos, ply);
         for mv in moves {
             let next_pos = pos.make_move(mv);
             if next_pos.is_legal() {
-                self.history.push(zobrist_hash(&next_pos));
-                let score = self.alpha_beta_negamax(&next_pos, depth - 1, ply + 1, -beta, -alpha);
-
-                self.history.pop();
-                let score = -score?;
+                let score = self.search_child(&next_pos, depth, ply, alpha, beta)?;
                 if score > best {
                     best = score;
                     best_move = Some(mv);
@@ -167,15 +193,7 @@ impl<'table> Searcher<'table> {
 
         let bound = Bound::from_score(best, old_alpha, beta);
 
-        if let Some(&hash) = self.history.last() {
-            self.table.store(Entry {
-                hash,
-                depth,
-                score: score_to_tt(best, ply),
-                bound,
-                best_move,
-            });
-        }
+        self.store_entry(depth, best, ply, bound, best_move);
 
         Some(best)
     }
@@ -189,7 +207,8 @@ impl<'table> Searcher<'table> {
             tt_move = Some(entry.best_move);
         }
         let mut moves = generate_moves(pos);
-        moves.sort_by_key(|&mv| (Some(mv) != tt_move, -move_score(pos, mv)));
+
+        self.sort_moves(&mut moves, tt_move, pos, 0);
         let mut best_score = -INFINITY;
         let mut best_move = None;
         for mv in moves {
@@ -197,27 +216,15 @@ impl<'table> Searcher<'table> {
             if !next_pos.is_legal() {
                 continue;
             }
-            self.history.push(zobrist_hash(&next_pos));
-            let score = self.alpha_beta_negamax(&next_pos, depth - 1, 1, -INFINITY, -best_score);
-
-            self.history.pop();
-            let score = -score?;
+            let score = self.search_child(&next_pos, depth, 0, best_score, INFINITY)?;
             if score > best_score {
                 best_score = score;
                 best_move = Some(mv);
             }
         }
 
-        if let Some(&hash) = self.history.last()
-            && let Some(mv) = best_move
-        {
-            self.table.store(Entry {
-                hash,
-                depth,
-                score: best_score,
-                bound: Bound::Exact,
-                best_move: mv,
-            });
+        if let Some(mv) = best_move {
+            self.store_entry(depth, best_score, 0, Bound::Exact, mv);
         }
         best_move
     }
