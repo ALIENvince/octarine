@@ -144,6 +144,30 @@ impl Searcher {
 
         Some(best)
     }
+
+    #[must_use]
+    pub fn best_move(&mut self, pos: &Position, depth: u8) -> Option<Move> {
+        let mut moves = generate_moves(pos);
+        moves.sort_by_key(|&mv| -move_score(pos, mv));
+        let mut best_score = -INFINITY;
+        let mut best_move = None;
+        for mv in moves {
+            let next_pos = pos.make_move(mv);
+            if !next_pos.is_legal() {
+                continue;
+            }
+            self.history.push(zobrist_hash(&next_pos));
+            let score = self.alpha_beta_negamax(&next_pos, depth - 1, 1, -INFINITY, -best_score);
+
+            self.history.pop();
+            let score = -score?;
+            if score > best_score {
+                best_score = score;
+                best_move = Some(mv);
+            }
+        }
+        best_move
+    }
 }
 
 fn score_to_tt(score: Score, ply: u8) -> Score {
@@ -170,10 +194,12 @@ fn score_from_tt(score: Score, ply: u8) -> Score {
 pub fn iterative_deepening(game: &Game, max_depth: u8, limits: &Limits) -> Option<Move> {
     let start = Instant::now();
     let hard_limit = Some(start + limits.hard);
-    let mut best = best_move(game, 1, None);
+    let mut searcher = Searcher::new(game.history().to_vec(), None);
+    let mut best = searcher.best_move(game.position(), 1);
+    searcher.hard_limit = hard_limit;
     for depth in 2..=max_depth {
         if start.elapsed() <= limits.soft
-            && let Some(res) = best_move(game, depth, hard_limit)
+            && let Some(res) = searcher.best_move(game.position(), depth)
         {
             best = Some(res);
         }
@@ -183,28 +209,8 @@ pub fn iterative_deepening(game: &Game, max_depth: u8, limits: &Limits) -> Optio
 
 #[must_use]
 pub fn best_move(game: &Game, depth: u8, hard_limit: Option<Instant>) -> Option<Move> {
-    let pos = game.position();
     let mut searcher = Searcher::new(game.history().to_vec(), hard_limit);
-    let mut moves = generate_moves(pos);
-    moves.sort_by_key(|&mv| -move_score(pos, mv));
-    let mut best_score = -INFINITY;
-    let mut best_move = None;
-    for mv in moves {
-        let next_pos = pos.make_move(mv);
-        if !next_pos.is_legal() {
-            continue;
-        }
-        searcher.history.push(zobrist_hash(&next_pos));
-        let score = searcher.alpha_beta_negamax(&next_pos, depth - 1, 1, -INFINITY, -best_score);
-
-        searcher.history.pop();
-        let score = -score?;
-        if score > best_score {
-            best_score = score;
-            best_move = Some(mv);
-        }
-    }
-    best_move
+    searcher.best_move(game.position(), depth)
 }
 
 fn move_score(pos: &Position, mv: Move) -> Score {
