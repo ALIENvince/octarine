@@ -84,3 +84,42 @@ fn a_search_records_killers() {
     let _ = searcher.best_move(&pos, 4);
     assert!(searcher.killers.iter().flatten().any(Option::is_some));
 }
+
+#[test]
+fn history_adds_up_and_grows_with_depth() {
+    let [a, b, _] = three_moves();
+    let mut table = TranspositionTable::new(1);
+    let mut searcher = Searcher::new(Vec::new(), None, &mut table);
+    searcher.store_quiet_history(Color::White, a, 3);
+    searcher.store_quiet_history(Color::White, a, 2);
+    let score = |side: Color, mv: Move| {
+        searcher.quiet_history[side as usize][mv.from.index()][mv.to.index()]
+    };
+    assert_eq!(score(Color::White, a), 9 + 4);
+    assert_eq!(score(Color::White, b), 0, "other moves are untouched");
+    assert_eq!(score(Color::Black, a), 0, "the other side is untouched");
+}
+
+#[test]
+fn a_large_depth_does_not_overflow_the_history_bonus() {
+    let [a, _, _] = three_moves();
+    let mut table = TranspositionTable::new(1);
+    let mut searcher = Searcher::new(Vec::new(), None, &mut table);
+    searcher.store_quiet_history(Color::Black, a, u8::MAX);
+    let score = searcher.quiet_history[Color::Black as usize][a.from.index()][a.to.index()];
+    assert_eq!(score, 255 * 255);
+}
+
+#[test]
+fn quiet_moves_are_sorted_by_killers_then_history() {
+    let pos = Position::from_fen(START_FEN).expect("valid FEN");
+    let mut moves = generate_moves(&pos);
+    let (tt, killer, good, fair) = (moves[12], moves[9], moves[7], moves[15]);
+    let mut table = TranspositionTable::new(1);
+    let mut searcher = Searcher::new(Vec::new(), None, &mut table);
+    searcher.store_killer(1, killer);
+    searcher.store_quiet_history(Color::White, fair, 2);
+    searcher.store_quiet_history(Color::White, good, 5);
+    searcher.sort_moves(&mut moves, Some(tt), &pos, 1);
+    assert_eq!(moves[..4], [tt, killer, good, fair]);
+}
