@@ -309,3 +309,25 @@ fn best_move_plays_the_shortest_mate() {
     let plies = plies_until_the_end("7k/8/R7/1R6/8/8/8/K7 w - - 0 1", 4);
     assert_eq!(plies, Some(3), "mate in two");
 }
+
+#[test]
+fn a_mate_score_from_the_table_depends_on_the_current_ply() {
+    const MATE: Score = 100_000;
+    for (fen, depth, plies_to_mate, sign) in [
+        // White mates at once with Ra8.
+        ("6k1/5ppp/8/8/8/8/8/R3K3 w - - 0 1", 2, 1, 1),
+        // Black can only play Kg8, then Rb8 mates.
+        ("7k/R7/1R6/8/8/8/8/K7 b - - 0 1", 3, 2, -1),
+    ] {
+        let pos = Position::from_fen(fen).expect("valid FEN");
+        // One searcher: the first call fills the table, the next ones read it.
+        let mut searcher = Searcher::new(vec![zobrist_hash(&pos)], None);
+        for ply in [2, 6, 0] {
+            let score = searcher
+                .alpha_beta_negamax(&pos, depth, ply, -INFINITY, INFINITY)
+                .expect("no hard limit, never interrupted");
+            let expected = sign * (MATE - Score::from(ply) - plies_to_mate);
+            assert_eq!(score, expected, "{fen} at ply {ply}");
+        }
+    }
+}
