@@ -50,6 +50,12 @@ impl<'table> Searcher<'table> {
         self.hard_limit.is_some_and(|limit| limit <= Instant::now())
     }
 
+    fn is_repetition(&self) -> bool {
+        self.history
+            .split_last()
+            .is_some_and(|(last, old_history)| old_history.contains(last))
+    }
+
     fn sort_moves(&self, moves: &mut [Move], tt_move: Option<Move>, pos: &Position, ply: u8) {
         moves.sort_by_key(|&mv| {
             (
@@ -146,9 +152,7 @@ impl<'table> Searcher<'table> {
         }
         let old_alpha = alpha;
 
-        if let Some((last, old_history)) = self.history.split_last()
-            && old_history.contains(last)
-        {
+        if self.is_repetition() {
             return Some(DRAW);
         }
 
