@@ -6,6 +6,7 @@ use crate::movegen::generate_moves;
 use crate::moves::{Move, MoveKind};
 use crate::position::Position;
 use crate::tt::{Bound, Entry, TranspositionTable};
+use crate::types::Color;
 use crate::zobrist::zobrist_hash;
 
 const DRAW: Score = 0;
@@ -25,6 +26,7 @@ pub struct Searcher<'table> {
     hard_limit: Option<Instant>,
     table: &'table mut TranspositionTable,
     killers: [[Option<Move>; 2]; MAX_PLY],
+    quiet_history: Vec<[[Score; 64]; 64]>,
 }
 impl<'table> Searcher<'table> {
     #[must_use]
@@ -38,6 +40,7 @@ impl<'table> Searcher<'table> {
             hard_limit,
             table,
             killers: [[None; 2]; MAX_PLY],
+            quiet_history: vec![[[0; 64]; 64]; 2],
         }
     }
 
@@ -62,6 +65,7 @@ impl<'table> Searcher<'table> {
                 Some(mv) != tt_move,
                 -move_score(pos, mv),
                 !self.killers[usize::from(ply)].contains(&Some(mv)),
+                -self.quiet_history[pos.side_to_move() as usize][mv.from.index()][mv.to.index()],
             )
         });
     }
@@ -72,6 +76,12 @@ impl<'table> Searcher<'table> {
             row[1] = row[0];
             row[0] = Some(mv);
         }
+    }
+
+    fn store_quiet_history(&mut self, side: Color, mv: Move, depth: u8) {
+        let depth = Score::from(depth);
+        let bonus = depth * depth;
+        self.quiet_history[side as usize][mv.from.index()][mv.to.index()] += bonus;
     }
 
     fn store_entry(&mut self, depth: u8, score: Score, ply: u8, bound: Bound, best_move: Move) {
@@ -189,6 +199,7 @@ impl<'table> Searcher<'table> {
             if alpha >= beta {
                 if is_quiet(pos, mv) {
                     self.store_killer(ply, mv);
+                    self.store_quiet_history(pos.side_to_move(), mv, depth);
                 }
                 break;
             }
