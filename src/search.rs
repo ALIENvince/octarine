@@ -98,6 +98,8 @@ impl Searcher {
             return self.quiescence(pos, alpha, beta);
         }
 
+        let mut tt_move: Option<Move> = None;
+
         if let Some(&hash) = self.history.last()
             && let Some(mut entry) = self.table.get(hash)
         {
@@ -105,11 +107,15 @@ impl Searcher {
             if let Some(score) = entry.usable_score(depth, alpha, beta) {
                 return Some(score);
             }
+            tt_move = Some(entry.best_move);
         }
 
         let mut best = -INFINITY;
         let mut moves = generate_moves(pos);
-        moves.sort_by_key(|&mv| -move_score(pos, mv));
+        let mut best_move = None;
+
+        moves.sort_by_key(|&mv| (Some(mv) != tt_move, -move_score(pos, mv)));
+
         for mv in moves {
             let next_pos = pos.make_move(mv);
             if next_pos.is_legal() {
@@ -117,19 +123,24 @@ impl Searcher {
                 let score = self.alpha_beta_negamax(&next_pos, depth - 1, ply + 1, -beta, -alpha);
 
                 self.history.pop();
-                best = best.max(-score?);
+                let score = -score?;
+                if score > best {
+                    best = score;
+                    best_move = Some(mv);
+                }
                 alpha = alpha.max(best);
                 if alpha >= beta {
                     break;
                 }
             }
         }
-        if best == -INFINITY {
+
+        let Some(best_move) = best_move else {
             if pos.is_in_check(pos.side_to_move()) {
                 return Some(-MATE + Score::from(ply));
             }
             return Some(DRAW);
-        }
+        };
 
         let bound = Bound::from_score(best, old_alpha, beta);
 
@@ -139,6 +150,7 @@ impl Searcher {
                 depth,
                 score: score_to_tt(best, ply),
                 bound,
+                best_move,
             });
         }
 

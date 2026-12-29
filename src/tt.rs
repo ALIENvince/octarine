@@ -1,4 +1,4 @@
-use crate::eval::Score;
+use crate::{eval::Score, moves::Move};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Bound {
@@ -25,6 +25,7 @@ pub struct Entry {
     pub depth: u8,
     pub score: Score,
     pub bound: Bound,
+    pub best_move: Move,
 }
 impl Entry {
     #[must_use]
