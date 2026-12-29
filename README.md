@@ -34,8 +34,12 @@ For reference, version 0.5.0 scored 51.5 % over 100 games against Rustic Alpha 1
 
 - [x] Time management: search deeper and deeper until the time for the move is spent
 - [x] Transposition table
-- [ ] Better evaluation: king table for endgames, pawn structure, king safety
-- [ ] Speed: benchmarks first, then optimizations such as magic bitboards and a compact move encoding
+- [ ] Keep the transposition table between moves
+- [ ] Better move ordering: killer moves and history
+- [ ] Selective search: null-move pruning, principal variation search, late move reductions, then aspiration windows, check extensions, futility pruning and static exchange evaluation
+- [ ] Better evaluation: tapered evaluation, pawn structure, mobility, bishop pair, king safety
+- [ ] Speed: benchmarks first, then incremental Zobrist keys, move generation without allocation, magic bitboards and a compact move encoding
+- [ ] Multithreaded search
 
 The order may change: each change is measured, and the results decide what comes next.
 
