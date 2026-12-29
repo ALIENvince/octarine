@@ -57,3 +57,57 @@ fn the_largest_hash_has_a_slot() {
     table.store(entry(u64::MAX, 3));
     assert_eq!(table.get(u64::MAX), Some(entry(u64::MAX, 3)));
 }
+
+#[test]
+fn bound_depends_on_the_window() {
+    let (alpha, beta) = (-20, 30);
+    for (score, expected) in [
+        (50, Bound::Lower),
+        (30, Bound::Lower),
+        (29, Bound::Exact),
+        (0, Bound::Exact),
+        (-19, Bound::Exact),
+        (-20, Bound::Upper),
+        (-80, Bound::Upper),
+    ] {
+        assert_eq!(
+            Bound::from_score(score, alpha, beta),
+            expected,
+            "score {score}"
+        );
+    }
+}
+
+#[test]
+fn a_score_is_usable_only_when_deep_enough_and_conclusive() {
+    let (alpha, beta) = (0, 80);
+    for (depth, score, bound, usable) in [
+        // Not deep enough: never usable.
+        (4, 50, Bound::Exact, false),
+        (4, 90, Bound::Lower, false),
+        (4, -10, Bound::Upper, false),
+        // Exact: always usable, also when searched deeper than needed.
+        (5, 50, Bound::Exact, true),
+        (6, 50, Bound::Exact, true),
+        // Lower: only when it reaches beta.
+        (5, 79, Bound::Lower, false),
+        (5, 80, Bound::Lower, true),
+        (5, -10, Bound::Lower, false),
+        // Upper: only when it does not beat alpha.
+        (5, 1, Bound::Upper, false),
+        (5, 0, Bound::Upper, true),
+        (5, 90, Bound::Upper, false),
+    ] {
+        let entry = Entry {
+            hash: 1237,
+            depth,
+            score,
+            bound,
+        };
+        assert_eq!(
+            entry.usable_score(5, alpha, beta),
+            usable.then_some(score),
+            "{entry:?}"
+        );
+    }
+}
