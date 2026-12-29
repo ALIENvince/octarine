@@ -174,6 +174,7 @@ impl<'table> Searcher<'table> {
         let mut best_move = None;
 
         self.sort_moves(&mut moves, tt_move, pos, ply);
+
         for mv in moves {
             let next_pos = pos.make_move(mv);
             if next_pos.is_legal() {
@@ -193,14 +194,10 @@ impl<'table> Searcher<'table> {
         }
 
         let Some(best_move) = best_move else {
-            if pos.is_in_check(pos.side_to_move()) {
-                return Some(-MATE + Score::from(ply));
-            }
-            return Some(DRAW);
+            return Some(no_move_score(pos, ply));
         };
 
         let bound = Bound::from_score(best, old_alpha, beta);
-
         self.store_entry(depth, best, ply, bound, best_move);
 
         Some(best)
@@ -294,6 +291,13 @@ fn is_quiet(pos: &Position, mv: Move) -> bool {
         mv.kind,
         MoveKind::Normal | MoveKind::Double | MoveKind::Castle(_)
     ) && pos.piece_at(mv.to).is_none()
+}
+
+fn no_move_score(pos: &Position, ply: u8) -> Score {
+    if pos.is_in_check(pos.side_to_move()) {
+        return -MATE + Score::from(ply);
+    }
+    DRAW
 }
 
 fn move_score(pos: &Position, mv: Move) -> Score {
