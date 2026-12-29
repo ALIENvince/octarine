@@ -60,7 +60,7 @@ impl<'table> Searcher<'table> {
     }
 
     fn sort_moves(&self, moves: &mut [Move], tt_move: Option<Move>, pos: &Position, ply: u8) {
-        moves.sort_by_key(|&mv| {
+        moves.sort_by_cached_key(|&mv| {
             (
                 Some(mv) != tt_move,
                 -move_score(pos, mv),
