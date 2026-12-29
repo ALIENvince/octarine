@@ -331,3 +331,23 @@ fn a_mate_score_from_the_table_depends_on_the_current_ply() {
         }
     }
 }
+
+#[test]
+fn best_move_stores_a_reusable_score_for_the_root() {
+    for fen in [
+        "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+        "3rk3/1p3p2/2p1n3/3p4/2P1P3/1N6/1P3P2/3RK3 b - - 0 1",
+        "6k1/5ppp/8/8/8/8/8/R3K3 w - - 0 1",
+    ] {
+        let pos = Position::from_fen(fen).expect("valid FEN");
+        let mut searcher = Searcher::new(vec![zobrist_hash(&pos)], None);
+        let first = searcher.best_move(&pos, 3);
+        // The table now holds the root: same score as a search from scratch.
+        assert_eq!(
+            searcher.alpha_beta_negamax(&pos, 3, 0, -INFINITY, INFINITY),
+            Some(alpha_beta(&pos, 3, 0, -INFINITY, INFINITY)),
+            "{fen}"
+        );
+        assert_eq!(searcher.best_move(&pos, 3), first, "{fen}");
+    }
+}
