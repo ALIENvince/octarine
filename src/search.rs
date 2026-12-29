@@ -125,6 +125,13 @@ impl<'table> Searcher<'table> {
         Some(score)
     }
 
+    fn probe(&self, ply: u8) -> Option<Entry> {
+        let &hash = self.history.last()?;
+        let mut entry = self.table.get(hash)?;
+        entry.score = score_from_tt(entry.score, ply);
+        Some(entry)
+    }
+
     #[must_use]
     pub fn alpha_beta_negamax(
         &mut self,
@@ -151,10 +158,7 @@ impl<'table> Searcher<'table> {
 
         let mut tt_move: Option<Move> = None;
 
-        if let Some(&hash) = self.history.last()
-            && let Some(mut entry) = self.table.get(hash)
-        {
-            entry.score = score_from_tt(entry.score, ply);
+        if let Some(entry) = self.probe(ply) {
             if let Some(score) = entry.usable_score(depth, alpha, beta) {
                 return Some(score);
             }
@@ -201,9 +205,7 @@ impl<'table> Searcher<'table> {
     #[must_use]
     pub fn best_move(&mut self, pos: &Position, depth: u8) -> Option<Move> {
         let mut tt_move: Option<Move> = None;
-        if let Some(&hash) = self.history.last()
-            && let Some(entry) = self.table.get(hash)
-        {
+        if let Some(entry) = self.probe(0) {
             tt_move = Some(entry.best_move);
         }
         let mut moves = generate_moves(pos);
