@@ -146,6 +146,13 @@ impl Position {
     }
 
     #[must_use]
+    pub fn has_non_pawn_material(&self, color: Color) -> bool {
+        [Piece::Knight, Piece::Bishop, Piece::Rook, Piece::Queen]
+            .iter()
+            .any(|&piece| self.pieces(color, piece).count() != 0)
+    }
+
+    #[must_use]
     pub fn pieces(&self, color: Color, piece: Piece) -> BitBoard {
         self.pieces[color as usize][piece as usize]
     }
