@@ -1,8 +1,19 @@
 //! Tests of the transposition table.
 
+use octarine::moves::{Move, MoveKind};
 use octarine::tt::{Bound, Entry, TranspositionTable};
+use octarine::types::Square;
 
 const SIZE: usize = 10;
+
+/// Any move: the table stores it without looking at it.
+fn some_move() -> Move {
+    Move {
+        from: Square::new(4, 1),
+        to: Square::new(4, 2),
+        kind: MoveKind::Normal,
+    }
+}
 
 fn entry(hash: u64, depth: u8) -> Entry {
     Entry {
@@ -10,6 +21,7 @@ fn entry(hash: u64, depth: u8) -> Entry {
         depth,
         score: 50,
         bound: Bound::Exact,
+        best_move: some_move(),
     }
 }
 
@@ -103,6 +115,7 @@ fn a_score_is_usable_only_when_deep_enough_and_conclusive() {
             depth,
             score,
             bound,
+            best_move: some_move(),
         };
         assert_eq!(
             entry.usable_score(5, alpha, beta),
