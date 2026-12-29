@@ -177,19 +177,20 @@ impl<'table> Searcher<'table> {
 
         for mv in moves {
             let next_pos = pos.make_move(mv);
-            if next_pos.is_legal() {
-                let score = self.search_child(&next_pos, depth, ply, alpha, beta)?;
-                if score > best {
-                    best = score;
-                    best_move = Some(mv);
+            if !next_pos.is_legal() {
+                continue;
+            }
+            let score = self.search_child(&next_pos, depth, ply, alpha, beta)?;
+            if score > best {
+                best = score;
+                best_move = Some(mv);
+            }
+            alpha = alpha.max(best);
+            if alpha >= beta {
+                if is_quiet(pos, mv) {
+                    self.store_killer(ply, mv);
                 }
-                alpha = alpha.max(best);
-                if alpha >= beta {
-                    if is_quiet(pos, mv) {
-                        self.store_killer(ply, mv);
-                    }
-                    break;
-                }
+                break;
             }
         }
 
