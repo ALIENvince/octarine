@@ -123,3 +123,24 @@ fn quiet_moves_are_sorted_by_killers_then_history() {
     searcher.sort_moves(&mut moves, Some(tt), &pos, 1);
     assert_eq!(moves[..4], [tt, killer, good, fair]);
 }
+
+/// Searches with a null window: tells whether the score reaches `beta`.
+fn reaches(fen: &str, depth: u8, beta: Score) -> bool {
+    let pos = Position::from_fen(fen).expect("valid FEN");
+    let mut table = TranspositionTable::new(1 << 16);
+    let mut searcher = Searcher::new(vec![zobrist_hash(&pos)], None, &mut table);
+    let score = searcher.alpha_beta_negamax(&pos, depth, 1, beta - 1, beta, true);
+    score.expect("no hard limit, never interrupted") >= beta
+}
+
+#[test]
+fn the_turn_is_never_passed_while_in_check() {
+    // White is a queen up but in check: passing would let Black take the king.
+    assert!(reaches("4r1k1/5ppp/8/8/8/8/3Q1PPP/Q3K3 w - - 0 1", 5, 300));
+}
+
+#[test]
+fn the_turn_is_never_passed_with_only_pawns() {
+    // Mutual zugzwang, evaluated at -10: passing would hold, but any move loses the pawn.
+    assert!(!reaches("8/8/8/3pK3/2kP4/8/8/8 w - - 0 1", 5, -20));
+}

@@ -26,7 +26,7 @@ fn game(args: &str) -> Game {
 
 fn score(pos: &Position, history: Vec<u64>, depth: u8) -> Score {
     Searcher::new(history, None, &mut table())
-        .alpha_beta_negamax(pos, depth, 1, -INFINITY, INFINITY)
+        .alpha_beta_negamax(pos, depth, 1, -INFINITY, INFINITY, true)
         .expect("no hard limit, never interrupted")
 }
 
@@ -61,7 +61,7 @@ fn the_search_leaves_the_history_unchanged() {
     let mut table = table();
     let mut searcher = Searcher::new(expected.clone(), None, &mut table);
     // A narrow window forces cutoffs.
-    let _ = searcher.alpha_beta_negamax(&pos, 3, 0, -1, 1);
+    let _ = searcher.alpha_beta_negamax(&pos, 3, 0, -1, 1, true);
     assert_eq!(searcher.history(), expected);
 }
 
