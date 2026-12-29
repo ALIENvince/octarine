@@ -5,12 +5,14 @@ use crate::game::Game;
 use crate::movegen::generate_moves;
 use crate::moves::{Move, MoveKind};
 use crate::position::Position;
+use crate::tt::{Bound, Entry, TranspositionTable};
 use crate::zobrist::zobrist_hash;
 
 const INFINITY: Score = Score::MAX;
 const MATE: Score = 100_000;
 const DRAW: Score = 0;
 const VICTIM_FACTOR: Score = 10;
+const TABLE_SIZE: usize = 1 << 20;
 
 pub struct Limits {
     pub soft: Duration,
@@ -20,6 +22,7 @@ pub struct Limits {
 pub struct Searcher {
     history: Vec<u64>,
     hard_limit: Option<Instant>,
+    table: TranspositionTable,
 }
 impl Searcher {
     #[must_use]
@@ -27,6 +30,7 @@ impl Searcher {
         Searcher {
             history,
             hard_limit,
+            table: TranspositionTable::new(TABLE_SIZE),
         }
     }
 
@@ -81,6 +85,7 @@ impl Searcher {
         {
             return None;
         }
+        let old_alpha = alpha;
 
         if let Some((last, old_history)) = self.history.split_last()
             && old_history.contains(last)
@@ -90,6 +95,13 @@ impl Searcher {
 
         if depth == 0 {
             return self.quiescence(pos, alpha, beta);
+        }
+
+        if let Some(&hash) = self.history.last()
+            && let Some(entry) = self.table.get(hash)
+            && let Some(score) = entry.usable_score(depth, alpha, beta)
+        {
+            return Some(score);
         }
 
         let mut best = -INFINITY;
@@ -115,6 +127,18 @@ impl Searcher {
             }
             return Some(DRAW);
         }
+
+        let bound = Bound::from_score(best, old_alpha, beta);
+
+        if let Some(&hash) = self.history.last() {
+            self.table.store(Entry {
+                hash,
+                depth,
+                score: best,
+                bound,
+            });
+        }
+
         Some(best)
     }
 }

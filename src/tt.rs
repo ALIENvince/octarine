@@ -6,6 +6,18 @@ pub enum Bound {
     Lower,
     Upper,
 }
+impl Bound {
+    #[must_use]
+    pub fn from_score(score: Score, alpha: Score, beta: Score) -> Bound {
+        if score >= beta {
+            Bound::Lower
+        } else if score <= alpha {
+            Bound::Upper
+        } else {
+            Bound::Exact
+        }
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Entry {
@@ -13,6 +25,20 @@ pub struct Entry {
     pub depth: u8,
     pub score: Score,
     pub bound: Bound,
+}
+impl Entry {
+    #[must_use]
+    pub fn usable_score(&self, depth: u8, alpha: Score, beta: Score) -> Option<Score> {
+        if self.depth < depth {
+            return None;
+        }
+        match self.bound {
+            Bound::Exact => Some(self.score),
+            Bound::Lower if self.score >= beta => Some(self.score),
+            Bound::Upper if self.score <= alpha => Some(self.score),
+            _ => None,
+        }
+    }
 }
 
 pub struct TranspositionTable {
