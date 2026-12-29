@@ -1,6 +1,8 @@
 //! Tests for the hard limit: the search must stop in the middle of a depth,
 //! without losing the last good move or leaving the history dirty.
 
+mod common;
+
 use std::time::{Duration, Instant};
 
 use octarine::eval::Score;
@@ -8,6 +10,8 @@ use octarine::game::Game;
 use octarine::position::Position;
 use octarine::search::{Limits, Searcher, best_move, iterative_deepening};
 use octarine::zobrist::zobrist_hash;
+
+use common::table;
 
 const INFINITY: Score = Score::MAX;
 const KIWIPETE: &str = "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1";
@@ -25,7 +29,12 @@ fn deadline() -> Instant {
 #[test]
 fn an_interrupted_search_has_no_result() {
     assert_eq!(
-        best_move(&Game::new(position()), ENDLESS, Some(deadline())),
+        best_move(
+            &Game::new(position()),
+            ENDLESS,
+            Some(deadline()),
+            &mut table()
+        ),
         None
     );
 }
@@ -34,7 +43,8 @@ fn an_interrupted_search_has_no_result() {
 fn an_interrupted_search_leaves_the_history_unchanged() {
     let pos = position();
     let expected = vec![1, 2, zobrist_hash(&pos)];
-    let mut searcher = Searcher::new(expected.clone(), Some(deadline()));
+    let mut table = table();
+    let mut searcher = Searcher::new(expected.clone(), Some(deadline()), &mut table);
     let score = searcher.alpha_beta_negamax(&pos, ENDLESS, 0, -INFINITY, INFINITY);
     assert_eq!(score, None);
     assert_eq!(searcher.history(), expected);
@@ -44,7 +54,10 @@ fn an_interrupted_search_leaves_the_history_unchanged() {
 fn a_distant_hard_limit_does_not_change_the_move() {
     let game = Game::new(position());
     let distant = Some(Instant::now() + Duration::from_secs(600));
-    assert_eq!(best_move(&game, 2, distant), best_move(&game, 2, None));
+    assert_eq!(
+        best_move(&game, 2, distant, &mut table()),
+        best_move(&game, 2, None, &mut table())
+    );
 }
 
 #[test]
@@ -54,7 +67,7 @@ fn the_hard_limit_interrupts_a_depth_and_keeps_a_move() {
         hard: Duration::from_millis(200),
     };
     let start = Instant::now();
-    let found = iterative_deepening(&Game::new(position()), ENDLESS, &limits);
+    let found = iterative_deepening(&Game::new(position()), ENDLESS, &limits, &mut table());
     // Loose on purpose: test machines can be slow.
     assert!(start.elapsed() < Duration::from_secs(5));
     assert!(found.is_some());

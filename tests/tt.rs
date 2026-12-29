@@ -124,3 +124,16 @@ fn a_score_is_usable_only_when_deep_enough_and_conclusive() {
         );
     }
 }
+
+#[test]
+fn clear_removes_the_entries_but_keeps_the_table_usable() {
+    let mut table = TranspositionTable::new(SIZE);
+    table.store(entry(1237, 3));
+    table.store(entry(4, 1));
+    table.clear();
+    assert_eq!(table.get(1237), None);
+    assert_eq!(table.get(4), None);
+
+    table.store(entry(1237, 2));
+    assert_eq!(table.get(1237), Some(entry(1237, 2)));
+}
