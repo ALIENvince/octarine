@@ -46,6 +46,10 @@ impl<'table> Searcher<'table> {
         &self.history
     }
 
+    fn is_time_up(&self) -> bool {
+        self.hard_limit.is_some_and(|limit| limit <= Instant::now())
+    }
+
     fn store_killer(&mut self, ply: u8, mv: Move) {
         let row = &mut self.killers[usize::from(ply)];
         if row[0] != Some(mv) {
@@ -55,9 +59,7 @@ impl<'table> Searcher<'table> {
     }
 
     fn quiescence(&self, pos: &Position, mut alpha: Score, beta: Score) -> Option<Score> {
-        if let Some(hard_limit) = self.hard_limit
-            && Instant::now() >= hard_limit
-        {
+        if self.is_time_up() {
             return None;
         }
 
@@ -95,9 +97,7 @@ impl<'table> Searcher<'table> {
         mut alpha: Score,
         beta: Score,
     ) -> Option<Score> {
-        if let Some(hard_limit) = self.hard_limit
-            && Instant::now() >= hard_limit
-        {
+        if self.is_time_up() {
             return None;
         }
         let old_alpha = alpha;
