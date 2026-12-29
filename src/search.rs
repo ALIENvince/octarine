@@ -159,8 +159,14 @@ impl Searcher {
 
     #[must_use]
     pub fn best_move(&mut self, pos: &Position, depth: u8) -> Option<Move> {
+        let mut tt_move: Option<Move> = None;
+        if let Some(&hash) = self.history.last()
+            && let Some(entry) = self.table.get(hash)
+        {
+            tt_move = Some(entry.best_move);
+        }
         let mut moves = generate_moves(pos);
-        moves.sort_by_key(|&mv| -move_score(pos, mv));
+        moves.sort_by_key(|&mv| (Some(mv) != tt_move, -move_score(pos, mv)));
         let mut best_score = -INFINITY;
         let mut best_move = None;
         for mv in moves {
@@ -177,6 +183,18 @@ impl Searcher {
                 best_score = score;
                 best_move = Some(mv);
             }
+        }
+
+        if let Some(&hash) = self.history.last()
+            && let Some(mv) = best_move
+        {
+            self.table.store(Entry {
+                hash,
+                depth,
+                score: best_score,
+                bound: Bound::Exact,
+                best_move: mv,
+            });
         }
         best_move
     }
