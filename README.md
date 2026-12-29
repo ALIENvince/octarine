@@ -8,6 +8,7 @@ It is a personal project to learn Rust and chess programming, so the code favors
 
 - Bitboard move generation, checked with [perft](https://www.chessprogramming.org/Perft)
 - Alpha-beta search with move ordering, quiescence search and repetition detection
+- Transposition table: reuses the scores of positions already searched, and tries their best move first
 - Iterative deepening with time management: a soft limit between depths, a hard limit inside the search
 - Evaluation based on material and piece-square tables
 - UCI protocol, to play in any compatible chess interface
@@ -25,13 +26,14 @@ Elo gain of each version against the previous one, measured by playing matches w
 | 0.3.0 | Quiescence search | +258 ± 37 |
 | 0.3.1 | Repetition detection | +12 ± 22 (not confirmed) |
 | 0.4.0 | Time management | +137 ± 39 |
+| 0.5.0 | Transposition table | +182 ± 49 |
 
-For reference, version 0.3.0 scored 78 % over 100 games against Stockfish limited to 1350 Elo.
+For reference, version 0.5.0 scored 51.5 % over 100 games against Rustic Alpha 1, rated 1549 on the CCRL Blitz list.
 
 ## Roadmap
 
 - [x] Time management: search deeper and deeper until the time for the move is spent
-- [ ] Transposition table
+- [x] Transposition table
 - [ ] Better evaluation: king table for endgames, pawn structure, king safety
 - [ ] Speed: benchmarks first, then optimizations such as magic bitboards and a compact move encoding
 
@@ -54,7 +56,7 @@ I use [Claude Code](https://claude.com/claude-code) as a tutor on this project.
 - **I write the engine**: board representation, move generation, search, evaluation and UCI. I also make the design decisions.
 - **Claude helps me learn**: it explains concepts, gives hints, reviews my code and discusses design options. Its explanations sometimes include short snippets that end up in the code.
 - **Claude writes most of the tests and tooling**: the test suite, the lint configuration and this README.
-- **Claude sets up the benchmarks**: matches against previous versions of Octarine, to check that a change really makes it stronger, and against other engines of similar strength, such as Stash or Stockfish with limited Elo.
+- **Claude sets up the benchmarks**: matches against previous versions of Octarine, to check that a change really makes it stronger, and against other engines of similar strength, such as Stash, Rustic or Stockfish with limited Elo.
 
 Commits that contain work by Claude have a `Co-Authored-By: Claude` line. Without it, I wrote the engine code myself, apart from the occasional snippet mentioned above. Older commits do not always follow this rule: many of them combine my code with tests written by Claude, without saying so.
 
