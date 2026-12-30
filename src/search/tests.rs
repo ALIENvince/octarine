@@ -193,3 +193,29 @@ fn a_later_move_that_reaches_beta_still_causes_a_cutoff() {
         assert_eq!(later >= -100, first >= -100);
     }
 }
+
+#[test]
+fn the_reduction_grows_with_depth_and_rank() {
+    // 0.78 + ln(depth) * ln(rank) / 2.47, rounded down.
+    for (depth, rank, expected) in [(3, 4, 1), (3, 20, 2), (6, 10, 2), (10, 4, 2), (10, 35, 4)] {
+        assert_eq!(
+            reduction(depth, rank),
+            expected,
+            "depth {depth}, rank {rank}"
+        );
+    }
+}
+
+#[test]
+fn a_reduced_search_keeps_at_least_one_ply() {
+    for depth in 3..=u8::MAX {
+        // No position has more than 218 legal moves.
+        for rank in 4..=218 {
+            let reduction = reduction(depth, rank);
+            assert!(
+                (1..depth).contains(&reduction),
+                "depth {depth}, rank {rank}"
+            );
+        }
+    }
+}

@@ -298,8 +298,8 @@ fn plies_until_the_end(fen: &str, depth: u8) -> Option<u32> {
 #[test]
 fn a_closer_mate_has_a_better_score() {
     let mate_in_one = search("7k/R7/1R6/8/8/8/8/K7 w - - 0 1", 4);
-    // One ply deeper than the mate needs: its first move can be reduced.
-    let mate_in_two = search("7k/8/R7/1R6/8/8/8/K7 w - - 0 1", 5);
+    // Deeper than the mate needs: late move reductions can delay its discovery.
+    let mate_in_two = search("7k/8/R7/1R6/8/8/8/K7 w - - 0 1", 8);
     assert!(is_winning_mate(mate_in_one), "got {mate_in_one}");
     assert!(is_winning_mate(mate_in_two), "got {mate_in_two}");
     assert!(mate_in_one > mate_in_two, "{mate_in_one} vs {mate_in_two}");
