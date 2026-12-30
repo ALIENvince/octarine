@@ -8,7 +8,7 @@ use octarine::game::Game;
 use octarine::position::Position;
 use octarine::search::{Limits, best_move, iterative_deepening};
 
-use common::table;
+use common::{no_history, table};
 
 const KIWIPETE: &str = "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1";
 /// White mates in two moves (three plies): Ra7 or Rb7 first, then the other rook on the back rank.
@@ -27,20 +27,35 @@ fn limits(soft: Duration) -> Limits {
 #[test]
 fn reaches_the_maximum_depth_when_there_is_time() {
     let game = game(MATE_IN_TWO);
-    let shallow = best_move(&game, 1, None, &mut table());
-    let deep = best_move(&game, 3, None, &mut table());
+    let shallow = best_move(&game, 1, None, &mut table(), &mut no_history());
+    let deep = best_move(&game, 3, None, &mut table(), &mut no_history());
     assert_ne!(shallow, deep, "the position must tell the depths apart");
 
-    let found = iterative_deepening(&game, 3, &limits(Duration::from_secs(60)), &mut table());
+    let found = iterative_deepening(
+        &game,
+        3,
+        &limits(Duration::from_secs(60)),
+        &mut table(),
+        &mut no_history(),
+    );
     assert_eq!(found, deep);
 }
 
 #[test]
 fn plays_the_depth_one_move_without_any_time() {
     let game = game(MATE_IN_TWO);
-    let found = iterative_deepening(&game, 3, &limits(Duration::ZERO), &mut table());
+    let found = iterative_deepening(
+        &game,
+        3,
+        &limits(Duration::ZERO),
+        &mut table(),
+        &mut no_history(),
+    );
     assert!(found.is_some());
-    assert_eq!(found, best_move(&game, 1, None, &mut table()));
+    assert_eq!(
+        found,
+        best_move(&game, 1, None, &mut table(), &mut no_history())
+    );
 }
 
 #[test]
@@ -51,6 +66,7 @@ fn stops_long_before_the_maximum_depth_when_time_is_spent() {
         50,
         &limits(Duration::from_millis(1)),
         &mut table(),
+        &mut no_history(),
     );
     assert!(found.is_some());
     // Loose on purpose: test machines can be slow.
@@ -60,8 +76,13 @@ fn stops_long_before_the_maximum_depth_when_time_is_spent() {
 #[test]
 fn finds_no_move_when_the_game_is_over() {
     for fen in [STALEMATE, CHECKMATE] {
-        let found =
-            iterative_deepening(&game(fen), 5, &limits(Duration::from_secs(1)), &mut table());
+        let found = iterative_deepening(
+            &game(fen),
+            5,
+            &limits(Duration::from_secs(1)),
+            &mut table(),
+            &mut no_history(),
+        );
         assert_eq!(found, None, "{fen}");
     }
 }

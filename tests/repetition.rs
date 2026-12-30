@@ -10,7 +10,7 @@ use octarine::search::{Searcher, best_move};
 use octarine::uci::parse_position;
 use octarine::zobrist::zobrist_hash;
 
-use common::table;
+use common::{no_history, table};
 
 const INFINITY: Score = Score::MAX;
 /// White is a rook down and to move.
@@ -25,7 +25,7 @@ fn game(args: &str) -> Game {
 }
 
 fn score(pos: &Position, history: Vec<u64>, depth: u8) -> Score {
-    Searcher::new(history, None, &mut table())
+    Searcher::new(history, None, &mut table(), &mut no_history())
         .pvs(pos, depth, 1, -INFINITY, INFINITY, true)
         .expect("no hard limit, never interrupted")
 }
@@ -59,7 +59,8 @@ fn the_search_leaves_the_history_unchanged() {
     let pos = position("r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1");
     let expected = vec![1, 2, zobrist_hash(&pos)];
     let mut table = table();
-    let mut searcher = Searcher::new(expected.clone(), None, &mut table);
+    let mut quiet_history = no_history();
+    let mut searcher = Searcher::new(expected.clone(), None, &mut table, &mut quiet_history);
     // A narrow window forces cutoffs.
     let _ = searcher.pvs(&pos, 3, 0, -1, 1, true);
     assert_eq!(searcher.history(), expected);
@@ -69,7 +70,8 @@ fn the_search_leaves_the_history_unchanged() {
 fn the_losing_side_repeats() {
     let game = game(&format!("fen {ROOK_DOWN} moves h1g1 b7b6 g1h1 b6b7"));
     for depth in 1..=4 {
-        let mv = best_move(&game, depth, None, &mut table()).expect("a legal move exists");
+        let mv = best_move(&game, depth, None, &mut table(), &mut no_history())
+            .expect("a legal move exists");
         assert_eq!(mv.to_string(), "h1g1", "depth {depth}");
     }
 }
@@ -78,7 +80,8 @@ fn the_losing_side_repeats() {
 fn the_winning_side_does_not_repeat() {
     let game = game(&format!("fen {ROOK_DOWN} moves h1g1 b7b6 g1h1"));
     for depth in 1..=4 {
-        let mv = best_move(&game, depth, None, &mut table()).expect("a legal move exists");
+        let mv = best_move(&game, depth, None, &mut table(), &mut no_history())
+            .expect("a legal move exists");
         assert_ne!(mv.to_string(), "b6b7", "depth {depth}");
     }
 }

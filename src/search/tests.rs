@@ -2,6 +2,11 @@
 
 use super::*;
 
+/// A quiet history without any score.
+fn no_history() -> QuietHistory {
+    vec![[[0; 64]; 64]; 2]
+}
+
 /// Finds the move written `uci` in the position, and tells whether it is quiet.
 fn quiet(fen: &str, uci: &str) -> bool {
     let pos = Position::from_fen(fen).expect("valid FEN");
@@ -51,7 +56,8 @@ fn three_moves() -> [Move; 3] {
 fn a_new_killer_pushes_the_previous_one_back() {
     let [a, b, c] = three_moves();
     let mut table = TranspositionTable::new(1);
-    let mut searcher = Searcher::new(Vec::new(), None, &mut table);
+    let mut quiet_history = no_history();
+    let mut searcher = Searcher::new(Vec::new(), None, &mut table, &mut quiet_history);
     searcher.store_killer(3, a);
     assert_eq!(searcher.killers[3], [Some(a), None]);
     searcher.store_killer(3, b);
@@ -69,7 +75,8 @@ fn a_new_killer_pushes_the_previous_one_back() {
 fn storing_the_same_killer_twice_keeps_the_other_one() {
     let [a, b, _] = three_moves();
     let mut table = TranspositionTable::new(1);
-    let mut searcher = Searcher::new(Vec::new(), None, &mut table);
+    let mut quiet_history = no_history();
+    let mut searcher = Searcher::new(Vec::new(), None, &mut table, &mut quiet_history);
     searcher.store_killer(3, a);
     searcher.store_killer(3, b);
     searcher.store_killer(3, b);
@@ -80,7 +87,13 @@ fn storing_the_same_killer_twice_keeps_the_other_one() {
 fn a_search_records_killers() {
     let pos = Position::from_fen(START_FEN).expect("valid FEN");
     let mut table = TranspositionTable::new(1 << 16);
-    let mut searcher = Searcher::new(vec![zobrist_hash(&pos)], None, &mut table);
+    let mut quiet_history = no_history();
+    let mut searcher = Searcher::new(
+        vec![zobrist_hash(&pos)],
+        None,
+        &mut table,
+        &mut quiet_history,
+    );
     let _ = searcher.search_root(&pos, 4);
     assert!(searcher.killers.iter().flatten().any(Option::is_some));
 }
@@ -89,7 +102,8 @@ fn a_search_records_killers() {
 fn history_adds_up_and_grows_with_depth() {
     let [a, b, _] = three_moves();
     let mut table = TranspositionTable::new(1);
-    let mut searcher = Searcher::new(Vec::new(), None, &mut table);
+    let mut quiet_history = no_history();
+    let mut searcher = Searcher::new(Vec::new(), None, &mut table, &mut quiet_history);
     searcher.store_quiet_history(Color::White, a, 9);
     searcher.store_quiet_history(Color::White, a, 4);
     let score = |side: Color, mv: Move| {
@@ -105,7 +119,8 @@ fn history_stays_between_its_bounds() {
     let [a, ..] = three_moves();
     for sign in [1, -1] {
         let mut table = TranspositionTable::new(1);
-        let mut searcher = Searcher::new(Vec::new(), None, &mut table);
+        let mut quiet_history = no_history();
+        let mut searcher = Searcher::new(Vec::new(), None, &mut table, &mut quiet_history);
         let mut previous = 0;
         // Small bonuses slow down near the bound, and a huge one is capped.
         for bonus in [100; 100].into_iter().chain([1_000_000; 3]) {
@@ -126,7 +141,13 @@ fn history_stays_between_its_bounds() {
 fn a_cutoff_lowers_the_history_of_the_quiet_moves_tried_before() {
     let pos = Position::from_fen(START_FEN).expect("valid FEN");
     let mut table = TranspositionTable::new(1 << 10);
-    let mut searcher = Searcher::new(vec![zobrist_hash(&pos)], None, &mut table);
+    let mut quiet_history = no_history();
+    let mut searcher = Searcher::new(
+        vec![zobrist_hash(&pos)],
+        None,
+        &mut table,
+        &mut quiet_history,
+    );
     let _ = searcher.search_root(&pos, 5);
     let scores = || searcher.quiet_history.iter().flatten().flatten();
     assert!(
@@ -145,7 +166,8 @@ fn quiet_moves_are_sorted_by_killers_then_history() {
     let mut moves = generate_moves(&pos);
     let (tt, killer, good, fair) = (moves[12], moves[9], moves[7], moves[15]);
     let mut table = TranspositionTable::new(1);
-    let mut searcher = Searcher::new(Vec::new(), None, &mut table);
+    let mut quiet_history = no_history();
+    let mut searcher = Searcher::new(Vec::new(), None, &mut table, &mut quiet_history);
     searcher.store_killer(1, killer);
     searcher.store_quiet_history(Color::White, fair, 4);
     searcher.store_quiet_history(Color::White, good, 25);
@@ -157,7 +179,13 @@ fn quiet_moves_are_sorted_by_killers_then_history() {
 fn reaches(fen: &str, depth: u8, beta: Score) -> bool {
     let pos = Position::from_fen(fen).expect("valid FEN");
     let mut table = TranspositionTable::new(1 << 16);
-    let mut searcher = Searcher::new(vec![zobrist_hash(&pos)], None, &mut table);
+    let mut quiet_history = no_history();
+    let mut searcher = Searcher::new(
+        vec![zobrist_hash(&pos)],
+        None,
+        &mut table,
+        &mut quiet_history,
+    );
     let score = searcher.pvs(&pos, depth, 1, beta - 1, beta, true);
     score.expect("no hard limit, never interrupted") >= beta
 }
@@ -182,7 +210,8 @@ fn first_and_later_scores(alpha: Score, beta: Score) -> Vec<(Score, Score)> {
     let moves = generate_moves(&pos);
     let score = |next_pos: &Position, best_move| {
         let mut table = TranspositionTable::new(1 << 10);
-        Searcher::new(Vec::new(), None, &mut table)
+        let mut quiet_history = no_history();
+        Searcher::new(Vec::new(), None, &mut table, &mut quiet_history)
             .search_move(next_pos, 3, 0, alpha, beta, best_move)
             .expect("no time limit")
     };

@@ -205,3 +205,11 @@ fn run_answers_the_null_move_when_there_is_no_legal_move() {
         assert_eq!(text, "0000", "{fen}");
     }
 }
+
+#[test]
+fn run_searches_again_after_a_new_game() {
+    let lines = talk("position startpos\ngo\nucinewgame\nposition startpos\ngo\nquit\n");
+    assert_eq!(lines.len(), 2);
+    // Nothing learnt in the first game may change the second one.
+    assert_eq!(lines[0], lines[1]);
+}

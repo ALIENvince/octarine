@@ -13,16 +13,21 @@ use octarine::position::Position;
 use octarine::search::{Searcher, best_move};
 use octarine::zobrist::zobrist_hash;
 
-use common::table;
+use common::{no_history, table};
 
 /// Wider than any score: with this window, alpha-beta must be exact.
 const INFINITY: Score = Score::MAX;
 
 /// Searches `pos` as the start of a game: no earlier position to repeat.
 fn alpha_beta(pos: &Position, depth: u8, ply: u8, alpha: Score, beta: Score) -> Score {
-    Searcher::new(vec![zobrist_hash(pos)], None, &mut table())
-        .pvs(pos, depth, ply, alpha, beta, true)
-        .expect("no hard limit, never interrupted")
+    Searcher::new(
+        vec![zobrist_hash(pos)],
+        None,
+        &mut table(),
+        &mut no_history(),
+    )
+    .pvs(pos, depth, ply, alpha, beta, true)
+    .expect("no hard limit, never interrupted")
 }
 
 fn search(fen: &str, depth: u8) -> Score {
@@ -140,7 +145,14 @@ fn stalemating_the_opponent_is_not_a_win() {
 /// The chosen move as "from" + "to", e.g. `"d1d5"`.
 fn best(fen: &str, depth: u8) -> Option<String> {
     let pos = Position::from_fen(fen).expect("valid FEN");
-    best_move(&Game::new(pos), depth, None, &mut table()).map(|mv| mv.from.name() + &mv.to.name())
+    best_move(
+        &Game::new(pos),
+        depth,
+        None,
+        &mut table(),
+        &mut no_history(),
+    )
+    .map(|mv| mv.from.name() + &mv.to.name())
 }
 
 #[test]
@@ -277,7 +289,8 @@ fn a_score_outside_the_window_stays_on_the_right_side() {
 fn best_move_reaches_the_best_score() {
     for fen in PRUNING_POSITIONS {
         let pos = Position::from_fen(fen).expect("valid FEN");
-        let mv = best_move(&Game::new(pos), 2, None, &mut table()).expect("a legal move exists");
+        let mv = best_move(&Game::new(pos), 2, None, &mut table(), &mut no_history())
+            .expect("a legal move exists");
         let score = -plain_negamax(&pos.make_move(mv), 1, 1);
         assert_eq!(score, plain_negamax(&pos, 2, 0), "{fen}: played {mv}");
     }
@@ -287,7 +300,7 @@ fn best_move_reaches_the_best_score() {
 fn plies_until_the_end(fen: &str, depth: u8) -> Option<u32> {
     let mut game = Game::new(Position::from_fen(fen).expect("valid FEN"));
     for plies in 0..20 {
-        let Some(mv) = best_move(&game, depth, None, &mut table()) else {
+        let Some(mv) = best_move(&game, depth, None, &mut table(), &mut no_history()) else {
             return Some(plies);
         };
         game.play(mv);
@@ -328,7 +341,13 @@ fn a_mate_score_from_the_table_depends_on_the_current_ply() {
         let pos = Position::from_fen(fen).expect("valid FEN");
         // One searcher: the first call fills the table, the next ones read it.
         let mut table = table();
-        let mut searcher = Searcher::new(vec![zobrist_hash(&pos)], None, &mut table);
+        let mut quiet_history = no_history();
+        let mut searcher = Searcher::new(
+            vec![zobrist_hash(&pos)],
+            None,
+            &mut table,
+            &mut quiet_history,
+        );
         for ply in [2, 6, 0] {
             let score = searcher
                 .pvs(&pos, depth, ply, -INFINITY, INFINITY, true)
@@ -348,7 +367,13 @@ fn best_move_stores_a_reusable_score_for_the_root() {
     ] {
         let pos = Position::from_fen(fen).expect("valid FEN");
         let mut table = table();
-        let mut searcher = Searcher::new(vec![zobrist_hash(&pos)], None, &mut table);
+        let mut quiet_history = no_history();
+        let mut searcher = Searcher::new(
+            vec![zobrist_hash(&pos)],
+            None,
+            &mut table,
+            &mut quiet_history,
+        );
         // Depth 2: late move reductions, absent at the root, do not apply yet.
         let first = searcher.search_root(&pos, 2);
         // The table now holds the root: same score as a search from scratch.
