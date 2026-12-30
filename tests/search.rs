@@ -44,8 +44,8 @@ fn depth_zero_is_the_evaluation_when_nothing_can_be_captured() {
 
 #[test]
 fn depth_zero_takes_a_hanging_queen() {
-    // The evaluation is -420, but Rxd5 is available: +480.
-    assert_eq!(search("k7/8/8/3q4/8/8/8/3RK3 w - - 0 1", 0), 480);
+    // White is behind for now, but Rxd5 wins the queen.
+    assert_eq!(search("k7/8/8/3q4/8/8/8/3RK3 w - - 0 1", 0), 537);
 }
 
 #[test]
@@ -58,22 +58,22 @@ fn depth_zero_is_not_forced_to_make_a_bad_capture() {
 
 #[test]
 fn takes_a_hanging_queen() {
-    // Rxd5: from -420 to +480.
-    assert_eq!(search("k7/8/8/3q4/8/8/8/3RK3 w - - 0 1", 1), 480);
+    // Rxd5: from a losing score to a rook up.
+    assert_eq!(search("k7/8/8/3q4/8/8/8/3RK3 w - - 0 1", 1), 537);
 }
 
 #[test]
 fn leaves_a_defended_pawn_alone() {
-    // Qxd5 would show 795 at depth 1 without quiescence, which sees cxd5.
+    // Qxd5 would win a pawn at depth 1 without quiescence, which sees cxd5.
     let fen = "k7/8/2p5/3p4/8/8/8/3QK3 w - - 0 1";
-    assert_eq!(search(fen, 1), 675);
-    assert_eq!(search(fen, 2), 675);
+    assert_eq!(search(fen, 1), 838);
+    assert_eq!(search(fen, 2), 799);
 }
 
 #[test]
 fn a_losing_side_gets_a_negative_score() {
     // Black has a lone king against a queen: no move can bring it back to 0.
-    assert_eq!(search("k7/8/8/8/8/8/8/3QK3 b - - 0 1", 1), -865);
+    assert_eq!(search("k7/8/8/8/8/8/8/3QK3 b - - 0 1", 1), -902);
 }
 
 #[test]
@@ -84,22 +84,22 @@ fn matches_the_reference_scores() {
         (
             "startpos",
             "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
-            [50, 0],
+            [36, 0],
         ),
         (
             "kiwipete",
             "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1",
-            [70, 70],
+            [26, 26],
         ),
         (
             "position 5",
             "rnbq1k1r/pp1Pbppp/2p5/8/2B5/8/PPP1NnPP/RNBQK2R w KQ - 1 8",
-            [560, 560],
+            [540, 540],
         ),
         (
             "position 6",
             "r4rk1/1pp1qppp/p1np1n2/2b1p1B1/2B1P1b1/P1NP1N2/1PP1QPPP/R4RK1 w - - 0 10",
-            [10, 30],
+            [41, 54],
         ),
     ];
     for (name, fen, expected) in cases {
@@ -139,7 +139,7 @@ fn both_sides_find_a_mate_in_one() {
 #[test]
 fn stalemating_the_opponent_is_not_a_win() {
     // Qg6 is stalemate and no mate in one exists: White just keeps the queen.
-    assert_eq!(search("7k/8/8/6Q1/8/8/8/K7 w - - 0 1", 2), 910);
+    assert_eq!(search("7k/8/8/6Q1/8/8/8/K7 w - - 0 1", 2), 1002);
 }
 
 /// The chosen move as "from" + "to", e.g. `"d1d5"`.

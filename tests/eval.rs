@@ -1,10 +1,14 @@
 //! Tests for `evaluate`: material and piece-square tables, seen from the side to move.
 //!
-//! Exact scores use the piece values of step 8 (100, 320, 330, 500, 900) and
-//! the tables of `src/psqt.rs`.
+//! Exact scores use the `PeSTO` values and tables of `src/psqt.rs`, blended by game phase.
 
 use octarine::eval::evaluate;
 use octarine::position::Position;
+
+/// Expected blend of a middlegame and an endgame score; `phase` goes from 24 to 0.
+fn blend(mg: i32, eg: i32, phase: i32) -> i32 {
+    (mg * phase + eg * (24 - phase)) / 24
+}
 
 fn eval(fen: &str) -> i32 {
     evaluate(&Position::from_fen(fen).expect("valid FEN"))
@@ -19,10 +23,11 @@ fn equal_material_is_zero_for_both_sides() {
 
 #[test]
 fn score_is_seen_from_the_side_to_move() {
-    // Black is missing the queen, worth 900 - 5 on its starting square.
+    // Black is missing the queen; the phase drops from 24 to 20.
+    let queen = blend(1025 + 10, 936 - 43, 20);
     let board = "rnb1kbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR";
-    assert_eq!(eval(&format!("{board} w KQkq - 0 1")), 895);
-    assert_eq!(eval(&format!("{board} b KQkq - 0 1")), -895);
+    assert_eq!(eval(&format!("{board} w KQkq - 0 1")), queen);
+    assert_eq!(eval(&format!("{board} b KQkq - 0 1")), -queen);
 }
 
 /// Score of one white piece on `square`; the two kings on e1 and e8 cancel out.
@@ -39,32 +44,39 @@ fn white_piece_on(piece: char, square: &str) -> i32 {
 
 #[test]
 fn each_piece_adds_its_value_and_its_square_bonus() {
-    for (piece, square, expected) in [
-        ('P', "e4", 100 + 20),
-        ('P', "e2", 100 - 20),
-        ('P', "a7", 100 + 50),
-        ('N', "e4", 320 + 20),
-        ('N', "a1", 320 - 50),
-        ('B', "b2", 330 + 5),
-        ('R', "d1", 500 + 5),
-        ('R', "d7", 500 + 10),
-        ('Q', "a4", 900),
-        ('Q', "h4", 900 - 5),
+    // (piece, square, phase, middlegame score, endgame score)
+    for (piece, square, phase, mg, eg) in [
+        ('P', "e4", 0, 82 + 17, 94 - 7),
+        ('P', "e2", 0, 82 - 15, 94 + 13),
+        ('P', "a7", 0, 82 + 98, 94 + 178),
+        ('N', "e4", 1, 337 + 28, 281 + 16),
+        ('N', "a1", 1, 337 - 105, 281 - 29),
+        ('B', "b2", 1, 365 + 15, 297 - 18),
+        ('R', "d1", 2, 477 + 17, 512 - 1),
+        ('R', "d7", 2, 477 + 62, 512 + 11),
+        ('Q', "a4", 4, 1025 - 9, 936 - 18),
+        ('Q', "h4", 4, 1025 - 3, 936 + 23),
     ] {
         assert_eq!(
             white_piece_on(piece, square),
-            expected,
+            blend(mg, eg, phase),
             "{piece} on {square}"
         );
     }
 }
 
 #[test]
-fn the_king_prefers_its_castled_square() {
-    let castled = eval("4k3/8/8/8/8/8/8/6K1 w - - 0 1");
-    let center = eval("4k3/8/8/8/4K3/8/8/8 w - - 0 1");
-    assert_eq!(castled, 30);
-    assert_eq!(center, -40);
+fn the_king_goes_to_the_center_in_the_endgame() {
+    // The black king on e8 is worth -28.
+    assert_eq!(eval("4k3/8/8/8/8/8/8/6K1 w - - 0 1"), -24 + 28);
+    assert_eq!(eval("4k3/8/8/8/4K3/8/8/8 w - - 0 1"), 27 + 28);
+}
+
+#[test]
+fn the_king_stays_sheltered_in_the_middlegame() {
+    let castled = eval("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQ1BKR w kq - 0 1");
+    let center = eval("rnbqkbnr/pppppppp/8/8/4K3/8/PPPPPPPP/RNBQ1B1R w kq - 0 1");
+    assert!(castled > center, "castled: {castled}, center: {center}");
 }
 
 #[test]
@@ -86,8 +98,10 @@ fn both_colors_are_evaluated_the_same_way() {
 
 #[test]
 fn every_piece_is_counted() {
-    // White: pawns a2 +5, b2 +10, c2 +10. Black: rook on d5, no bonus.
-    let expected = 3 * 100 + 25 - 500;
+    // White: pawns on a2, b2 and c2. Black: rook on d5.
+    let mg = 3 * 82 - 35 - 1 - 20 - (477 - 1);
+    let eg = 3 * 94 + 13 + 8 + 8 - (512 + 4);
+    let expected = blend(mg, eg, 2);
     assert_eq!(eval("4k3/8/8/3r4/8/8/PPP5/4K3 w - - 0 1"), expected);
 }
 
