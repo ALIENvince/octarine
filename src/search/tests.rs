@@ -90,8 +90,8 @@ fn history_adds_up_and_grows_with_depth() {
     let [a, b, _] = three_moves();
     let mut table = TranspositionTable::new(1);
     let mut searcher = Searcher::new(Vec::new(), None, &mut table);
-    searcher.store_quiet_history(Color::White, a, 3);
-    searcher.store_quiet_history(Color::White, a, 2);
+    searcher.store_quiet_history(Color::White, a, 9);
+    searcher.store_quiet_history(Color::White, a, 4);
     let score = |side: Color, mv: Move| {
         searcher.quiet_history[side as usize][mv.from.index()][mv.to.index()]
     };
@@ -101,13 +101,42 @@ fn history_adds_up_and_grows_with_depth() {
 }
 
 #[test]
-fn a_large_depth_does_not_overflow_the_history_bonus() {
-    let [a, _, _] = three_moves();
-    let mut table = TranspositionTable::new(1);
-    let mut searcher = Searcher::new(Vec::new(), None, &mut table);
-    searcher.store_quiet_history(Color::Black, a, u8::MAX);
-    let score = searcher.quiet_history[Color::Black as usize][a.from.index()][a.to.index()];
-    assert_eq!(score, 255 * 255);
+fn history_stays_between_its_bounds() {
+    let [a, ..] = three_moves();
+    for sign in [1, -1] {
+        let mut table = TranspositionTable::new(1);
+        let mut searcher = Searcher::new(Vec::new(), None, &mut table);
+        let mut previous = 0;
+        // Small bonuses slow down near the bound, and a huge one is capped.
+        for bonus in [100; 100].into_iter().chain([1_000_000; 3]) {
+            searcher.store_quiet_history(Color::Black, a, sign * bonus);
+            let score = searcher.quiet_history[Color::Black as usize][a.from.index()][a.to.index()];
+            let size = sign * score;
+            assert!(
+                (previous..=HISTORY_MAX).contains(&size),
+                "{size} after {previous}"
+            );
+            previous = size;
+        }
+        assert_eq!(previous, HISTORY_MAX);
+    }
+}
+
+#[test]
+fn a_cutoff_lowers_the_history_of_the_quiet_moves_tried_before() {
+    let pos = Position::from_fen(START_FEN).expect("valid FEN");
+    let mut table = TranspositionTable::new(1 << 10);
+    let mut searcher = Searcher::new(vec![zobrist_hash(&pos)], None, &mut table);
+    let _ = searcher.search_root(&pos, 5);
+    let scores = || searcher.quiet_history.iter().flatten().flatten();
+    assert!(
+        scores().any(|&score| score > 0),
+        "no quiet move was rewarded"
+    );
+    assert!(
+        scores().any(|&score| score < 0),
+        "no quiet move was penalised"
+    );
 }
 
 #[test]
@@ -118,8 +147,8 @@ fn quiet_moves_are_sorted_by_killers_then_history() {
     let mut table = TranspositionTable::new(1);
     let mut searcher = Searcher::new(Vec::new(), None, &mut table);
     searcher.store_killer(1, killer);
-    searcher.store_quiet_history(Color::White, fair, 2);
-    searcher.store_quiet_history(Color::White, good, 5);
+    searcher.store_quiet_history(Color::White, fair, 4);
+    searcher.store_quiet_history(Color::White, good, 25);
     searcher.sort_moves(&mut moves, Some(tt), &pos, 1);
     assert_eq!(moves[..4], [tt, killer, good, fair]);
 }
