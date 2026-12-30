@@ -233,8 +233,14 @@ impl<'table> Searcher<'table> {
 
             let score = if depth >= 3 && !is_in_check && legal_move_count >= 3 && is_quiet(pos, mv)
             {
-                let reduced =
-                    self.search_child(&next_pos, depth - 1, ply, alpha, alpha + 1, true)?;
+                let reduced = self.search_child(
+                    &next_pos,
+                    depth - reduction(depth, legal_move_count + 1),
+                    ply,
+                    alpha,
+                    alpha + 1,
+                    true,
+                )?;
                 if reduced > alpha {
                     self.search_move(&next_pos, depth, ply, alpha, beta, best_move)?
                 } else {
@@ -357,6 +363,16 @@ fn is_quiet(pos: &Position, mv: Move) -> bool {
         mv.kind,
         MoveKind::Normal | MoveKind::Double | MoveKind::Castle(_)
     ) && pos.piece_at(mv.to).is_none()
+}
+
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "the reduction is small and positive, only its integer part matters"
+)]
+fn reduction(depth: u8, rank: u8) -> u8 {
+    let res = 0.78 + f64::from(depth).ln() * f64::from(rank).ln() / 2.47;
+    (res as u8).min(depth - 1)
 }
 
 fn no_move_score(pos: &Position, ply: u8) -> Score {
