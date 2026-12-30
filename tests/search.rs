@@ -1,4 +1,4 @@
-//! Tests for `alpha_beta_negamax` and `best_move` with material and piece-square tables.
+//! Tests for `pvs` and `best_move` with material and piece-square tables.
 //!
 //! Reference scores were computed by a separate search built on python-chess.
 //! At depth 0 the engine does not evaluate at once: it first plays out the captures (quiescence).
@@ -21,7 +21,7 @@ const INFINITY: Score = Score::MAX;
 /// Searches `pos` as the start of a game: no earlier position to repeat.
 fn alpha_beta(pos: &Position, depth: u8, ply: u8, alpha: Score, beta: Score) -> Score {
     Searcher::new(vec![zobrist_hash(pos)], None, &mut table())
-        .alpha_beta_negamax(pos, depth, ply, alpha, beta, true)
+        .pvs(pos, depth, ply, alpha, beta, true)
         .expect("no hard limit, never interrupted")
 }
 
@@ -329,7 +329,7 @@ fn a_mate_score_from_the_table_depends_on_the_current_ply() {
         let mut searcher = Searcher::new(vec![zobrist_hash(&pos)], None, &mut table);
         for ply in [2, 6, 0] {
             let score = searcher
-                .alpha_beta_negamax(&pos, depth, ply, -INFINITY, INFINITY, true)
+                .pvs(&pos, depth, ply, -INFINITY, INFINITY, true)
                 .expect("no hard limit, never interrupted");
             let expected = sign * (MATE - Score::from(ply) - plies_to_mate);
             assert_eq!(score, expected, "{fen} at ply {ply}");
@@ -347,13 +347,13 @@ fn best_move_stores_a_reusable_score_for_the_root() {
         let pos = Position::from_fen(fen).expect("valid FEN");
         let mut table = table();
         let mut searcher = Searcher::new(vec![zobrist_hash(&pos)], None, &mut table);
-        let first = searcher.best_move(&pos, 3);
+        let first = searcher.search_root(&pos, 3);
         // The table now holds the root: same score as a search from scratch.
         assert_eq!(
-            searcher.alpha_beta_negamax(&pos, 3, 0, -INFINITY, INFINITY, true),
+            searcher.pvs(&pos, 3, 0, -INFINITY, INFINITY, true),
             Some(alpha_beta(&pos, 3, 0, -INFINITY, INFINITY)),
             "{fen}"
         );
-        assert_eq!(searcher.best_move(&pos, 3), first, "{fen}");
+        assert_eq!(searcher.search_root(&pos, 3), first, "{fen}");
     }
 }

@@ -81,7 +81,7 @@ fn a_search_records_killers() {
     let pos = Position::from_fen(START_FEN).expect("valid FEN");
     let mut table = TranspositionTable::new(1 << 16);
     let mut searcher = Searcher::new(vec![zobrist_hash(&pos)], None, &mut table);
-    let _ = searcher.best_move(&pos, 4);
+    let _ = searcher.search_root(&pos, 4);
     assert!(searcher.killers.iter().flatten().any(Option::is_some));
 }
 
@@ -129,7 +129,7 @@ fn reaches(fen: &str, depth: u8, beta: Score) -> bool {
     let pos = Position::from_fen(fen).expect("valid FEN");
     let mut table = TranspositionTable::new(1 << 16);
     let mut searcher = Searcher::new(vec![zobrist_hash(&pos)], None, &mut table);
-    let score = searcher.alpha_beta_negamax(&pos, depth, 1, beta - 1, beta, true);
+    let score = searcher.pvs(&pos, depth, 1, beta - 1, beta, true);
     score.expect("no hard limit, never interrupted") >= beta
 }
 

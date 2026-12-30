@@ -45,7 +45,7 @@ fn an_interrupted_search_leaves_the_history_unchanged() {
     let expected = vec![1, 2, zobrist_hash(&pos)];
     let mut table = table();
     let mut searcher = Searcher::new(expected.clone(), Some(deadline()), &mut table);
-    let score = searcher.alpha_beta_negamax(&pos, ENDLESS, 0, -INFINITY, INFINITY, true);
+    let score = searcher.pvs(&pos, ENDLESS, 0, -INFINITY, INFINITY, true);
     assert_eq!(score, None);
     assert_eq!(searcher.history(), expected);
 }
