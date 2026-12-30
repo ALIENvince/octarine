@@ -96,6 +96,7 @@ pub fn run(input: impl BufRead, mut output: impl Write) -> io::Result<()> {
             }
             "ucinewgame" => {
                 engine.table.clear();
+                engine.quiet_history.fill([[0; 64]; 64]);
             }
             "position" => {
                 if let Some(new_game) = parse_position(arg) {
@@ -106,11 +107,24 @@ pub fn run(input: impl BufRead, mut output: impl Write) -> io::Result<()> {
             }
             "go" => {
                 let side = engine.game.position().side_to_move();
+                engine.decay_history();
 
                 let mv = if let Some(budget) = go_budget(arg, side) {
-                    iterative_deepening(&engine.game, MAX_DEPTH, &budget, &mut engine.table)
+                    iterative_deepening(
+                        &engine.game,
+                        MAX_DEPTH,
+                        &budget,
+                        &mut engine.table,
+                        &mut engine.quiet_history,
+                    )
                 } else {
-                    best_move(&engine.game, DEPTH, None, &mut engine.table)
+                    best_move(
+                        &engine.game,
+                        DEPTH,
+                        None,
+                        &mut engine.table,
+                        &mut engine.quiet_history,
+                    )
                 };
 
                 if let Some(mv) = mv {

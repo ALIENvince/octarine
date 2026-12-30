@@ -18,31 +18,34 @@ const MATE_THRESHOLD: Score = MATE - 255;
 const MAX_PLY: usize = 256;
 const VICTIM_FACTOR: Score = 10;
 
+pub type QuietHistory = Vec<[[Score; 64]; 64]>;
+
 pub struct Limits {
     pub soft: Duration,
     pub hard: Duration,
 }
 
-pub struct Searcher<'table> {
+pub struct Searcher<'engine> {
     history: Vec<u64>,
     hard_limit: Option<Instant>,
-    table: &'table mut TranspositionTable,
+    table: &'engine mut TranspositionTable,
     killers: [[Option<Move>; 2]; MAX_PLY],
-    quiet_history: Vec<[[Score; 64]; 64]>,
+    quiet_history: &'engine mut QuietHistory,
 }
-impl<'table> Searcher<'table> {
+impl<'engine> Searcher<'engine> {
     #[must_use]
     pub fn new(
         history: Vec<u64>,
         hard_limit: Option<Instant>,
-        table: &'table mut TranspositionTable,
-    ) -> Searcher<'table> {
+        table: &'engine mut TranspositionTable,
+        quiet_history: &'engine mut QuietHistory,
+    ) -> Searcher<'engine> {
         Searcher {
             history,
             hard_limit,
             table,
             killers: [[None; 2]; MAX_PLY],
-            quiet_history: vec![[[0; 64]; 64]; 2],
+            quiet_history,
         }
     }
 
@@ -348,10 +351,11 @@ pub fn iterative_deepening(
     max_depth: u8,
     limits: &Limits,
     table: &mut TranspositionTable,
+    quiet_history: &mut QuietHistory,
 ) -> Option<Move> {
     let start = Instant::now();
     let hard_limit = Some(start + limits.hard);
-    let mut searcher = Searcher::new(game.history().to_vec(), None, table);
+    let mut searcher = Searcher::new(game.history().to_vec(), None, table, quiet_history);
     let mut best = searcher.search_root(game.position(), 1);
     searcher.hard_limit = hard_limit;
     for depth in 2..=max_depth {
@@ -370,8 +374,9 @@ pub fn best_move(
     depth: u8,
     hard_limit: Option<Instant>,
     table: &mut TranspositionTable,
+    quiet_history: &mut QuietHistory,
 ) -> Option<Move> {
-    let mut searcher = Searcher::new(game.history().to_vec(), hard_limit, table);
+    let mut searcher = Searcher::new(game.history().to_vec(), hard_limit, table, quiet_history);
     searcher.search_root(game.position(), depth)
 }
 
