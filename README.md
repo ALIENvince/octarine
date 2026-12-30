@@ -7,8 +7,10 @@ It is a personal project to learn Rust and chess programming, so the code favors
 ## Features
 
 - Bitboard move generation, checked with [perft](https://www.chessprogramming.org/Perft)
-- Alpha-beta search with move ordering, quiescence search and repetition detection
-- Transposition table: reuses the scores of positions already searched, and tries their best move first
+- Principal variation search (alpha-beta) with quiescence search and repetition detection
+- Move ordering: best move of the transposition table, captures, killer moves, then history
+- Selective search: null-move pruning, and late move reductions adjusted by history
+- Transposition table: reuses the scores of positions already searched, and tries their best move first; kept from move to move
 - Iterative deepening with time management: a soft limit between depths, a hard limit inside the search
 - Evaluation based on material and piece-square tables
 - UCI protocol, to play in any compatible chess interface
@@ -27,6 +29,7 @@ Elo gain of each version against the previous one, measured by playing matches w
 | 0.3.1 | Repetition detection | +12 ± 22 (not confirmed) |
 | 0.4.0 | Time management | +137 ± 39 |
 | 0.5.0 | Transposition table | +182 ± 49 |
+| 0.6.0 | Null-move pruning, late move reductions, principal variation search, killer moves and history | +319 ± 62 |
 
 For reference, version 0.5.0 scored 51.5 % over 100 games against Rustic Alpha 1, rated 1549 on the CCRL Blitz list.
 
@@ -34,9 +37,10 @@ For reference, version 0.5.0 scored 51.5 % over 100 games against Rustic Alpha 1
 
 - [x] Time management: search deeper and deeper until the time for the move is spent
 - [x] Transposition table
-- [ ] Keep the transposition table between moves
-- [ ] Better move ordering: killer moves and history
-- [ ] Selective search: null-move pruning, principal variation search, late move reductions, then aspiration windows, check extensions, futility pruning and static exchange evaluation
+- [x] Keep the transposition table between moves
+- [x] Better move ordering: killer moves and history
+- [x] Selective search: null-move pruning, principal variation search, late move reductions
+- [ ] More selective search: aspiration windows, check extensions, futility pruning and static exchange evaluation
 - [ ] Better evaluation: tapered evaluation, pawn structure, mobility, bishop pair, king safety
 - [ ] Speed: benchmarks first, then incremental Zobrist keys, move generation without allocation, magic bitboards and a compact move encoding
 - [ ] Multithreaded search
