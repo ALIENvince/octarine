@@ -144,3 +144,52 @@ fn the_turn_is_never_passed_with_only_pawns() {
     // Mutual zugzwang, evaluated at -10: passing would hold, but any move loses the pawn.
     assert!(!reaches("8/8/8/3pK3/2kP4/8/8/8 w - - 0 1", 5, -20));
 }
+
+/// Scores every legal move of a tactical position with `search_move`, as the first move
+/// (full window) and as a later one (null window first). Each search starts from scratch.
+fn first_and_later_scores(alpha: Score, beta: Score) -> Vec<(Score, Score)> {
+    let fen = "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1";
+    let pos = Position::from_fen(fen).expect("valid FEN");
+    let moves = generate_moves(&pos);
+    let score = |next_pos: &Position, best_move| {
+        let mut table = TranspositionTable::new(1 << 10);
+        Searcher::new(Vec::new(), None, &mut table)
+            .search_move(next_pos, 3, 0, alpha, beta, best_move)
+            .expect("no time limit")
+    };
+    moves
+        .iter()
+        .map(|&mv| pos.make_move(mv))
+        .filter(Position::is_legal)
+        .map(|next_pos| (score(&next_pos, None), score(&next_pos, Some(moves[0]))))
+        .collect()
+}
+
+#[test]
+fn a_later_move_that_beats_alpha_gets_its_exact_score() {
+    let scores = first_and_later_scores(-300, INFINITY);
+    assert!(scores.iter().any(|&(first, _)| first > -300));
+    for (first, later) in scores {
+        if first > -300 {
+            assert_eq!(later, first);
+        }
+    }
+}
+
+#[test]
+fn a_later_move_that_does_not_beat_alpha_stays_below_it() {
+    let scores = first_and_later_scores(-300, INFINITY);
+    assert!(scores.iter().any(|&(first, _)| first <= -300));
+    for (first, later) in scores {
+        assert_eq!(later <= -300, first <= -300);
+    }
+}
+
+#[test]
+fn a_later_move_that_reaches_beta_still_causes_a_cutoff() {
+    let scores = first_and_later_scores(-300, -100);
+    assert!(scores.iter().any(|&(first, _)| first >= -100));
+    for (first, later) in scores {
+        assert_eq!(later >= -100, first >= -100);
+    }
+}
