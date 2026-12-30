@@ -90,6 +90,14 @@ impl Square {
     }
 
     #[must_use]
+    pub fn relative_rank(self, color: Color) -> u8 {
+        match color {
+            Color::White => self.rank(),
+            Color::Black => 7 - self.rank(),
+        }
+    }
+
+    #[must_use]
     pub fn from_index(index: u8) -> Self {
         debug_assert!(index < 64, "invalid index");
         Square(index)

@@ -1,6 +1,7 @@
+use crate::attacks::passed_mask;
 use crate::position::Position;
 use crate::psqt;
-use crate::types::{Color, Piece, Square};
+use crate::types::{BitBoard, Color, Piece, Square};
 
 pub type Score = i32;
 
@@ -10,6 +11,9 @@ const BISHOP_WEIGHT: Score = 330;
 const ROOK_WEIGHT: Score = 500;
 const QUEEN_WEIGHT: Score = 900;
 const KING_WEIGHT: Score = 0;
+/// Bonus of a passed pawn, by relative rank (0 = first rank, 7 = promotion).
+const MG_PASSED: [Score; 8] = [0, 0, 0, 5, 10, 20, 30, 0];
+const EG_PASSED: [Score; 8] = [0, 5, 10, 15, 30, 50, 80, 0];
 
 const MAX_PHASE: i32 = 24;
 
@@ -61,15 +65,31 @@ fn material(pos: &Position, color: Color) -> TaperedScore {
     TaperedScore { mg, eg }
 }
 
+fn passed_pawns(pos: &Position, color: Color) -> TaperedScore {
+    let mut bb = pos.pieces(color, Piece::Pawn);
+    let mut mg = 0;
+    let mut eg = 0;
+    while let Some(square) = bb.pop_lowest() {
+        if passed_mask(square, color) & pos.pieces(color.opposite(), Piece::Pawn) == BitBoard::EMPTY
+        {
+            mg += MG_PASSED[square.relative_rank(color) as usize];
+            eg += EG_PASSED[square.relative_rank(color) as usize];
+        }
+    }
+    TaperedScore { mg, eg }
+}
+
 #[must_use]
 pub fn evaluate(pos: &Position) -> Score {
     let (own_side, opp_side) = (
         material(pos, pos.side_to_move()),
         material(pos, pos.side_to_move().opposite()),
     );
+    let own_passed = passed_pawns(pos, pos.side_to_move());
+    let opp_passed = passed_pawns(pos, pos.side_to_move().opposite());
 
-    let mg = own_side.mg - opp_side.mg;
-    let eg = own_side.eg - opp_side.eg;
+    let mg = own_side.mg + own_passed.mg - opp_side.mg - opp_passed.mg;
+    let eg = own_side.eg + own_passed.eg - opp_side.eg - opp_passed.eg;
     let phase = game_phase(pos);
     (mg * phase + eg * (MAX_PHASE - phase)) / MAX_PHASE
 }

@@ -3,6 +3,8 @@ use std::sync::LazyLock;
 
 static KNIGHT_TABLE: LazyLock<[BitBoard; 64]> = LazyLock::new(|| leaper_table(KNIGHT_JUMPS));
 static KING_TABLE: LazyLock<[BitBoard; 64]> = LazyLock::new(|| leaper_table(KING_JUMPS));
+static PASSED_TABLE: LazyLock<[[BitBoard; 64]; 2]> =
+    LazyLock::new(|| [passed_table(Color::White), passed_table(Color::Black)]);
 
 // Knight jumps, clockwise: (file, rank)
 const KNIGHT_JUMPS: [(i8, i8); 8] = [
@@ -133,4 +135,31 @@ pub fn pawn_captures(pawns: BitBoard, targets: BitBoard, color: Color) -> (BitBo
         Color::White => (pawns.north_west() & targets, pawns.north_east() & targets),
         Color::Black => (pawns.south_west() & targets, pawns.south_east() & targets),
     }
+}
+
+#[must_use]
+pub fn passed_mask(pawn: Square, color: Color) -> BitBoard {
+    PASSED_TABLE[color as usize][pawn.index()]
+}
+
+fn passed_table(color: Color) -> [BitBoard; 64] {
+    let mut table: [BitBoard; 64] = [BitBoard::EMPTY; 64];
+    for index in 0..64 {
+        let square = Square::from_index(index);
+        table[square.index()] = passed_squares(square, color);
+    }
+    table
+}
+
+fn passed_squares(pawn: Square, color: Color) -> BitBoard {
+    let mut mask = BitBoard::EMPTY;
+    for index in 0..64 {
+        let target = Square::from_index(index);
+        let in_front = target.relative_rank(color) > pawn.relative_rank(color);
+        let is_near = pawn.file().abs_diff(target.file()) <= 1;
+        if in_front && is_near {
+            mask.set(target);
+        }
+    }
+    mask
 }
