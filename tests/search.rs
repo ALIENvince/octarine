@@ -73,27 +73,28 @@ fn a_losing_side_gets_a_negative_score() {
 
 #[test]
 fn matches_the_reference_scores() {
-    // `expected[i]` is the score at depth `i + 1`.
-    let cases: [(&str, &str, [Score; 3]); 4] = [
+    // `expected[i]` is the score at depth `i + 1`. Late move reductions start at depth 3:
+    // from there, a search may differ from plain alpha-beta.
+    let cases: [(&str, &str, [Score; 2]); 4] = [
         (
             "startpos",
             "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
-            [50, 0, 50],
+            [50, 0],
         ),
         (
             "kiwipete",
             "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1",
-            [70, 70, 50],
+            [70, 70],
         ),
         (
             "position 5",
             "rnbq1k1r/pp1Pbppp/2p5/8/2B5/8/PPP1NnPP/RNBQK2R w KQ - 1 8",
-            [560, 560, 560],
+            [560, 560],
         ),
         (
             "position 6",
             "r4rk1/1pp1qppp/p1np1n2/2b1p1B1/2B1P1b1/P1NP1N2/1PP1QPPP/R4RK1 w - - 0 10",
-            [10, 30, 30],
+            [10, 30],
         ),
     ];
     for (name, fen, expected) in cases {
@@ -297,7 +298,8 @@ fn plies_until_the_end(fen: &str, depth: u8) -> Option<u32> {
 #[test]
 fn a_closer_mate_has_a_better_score() {
     let mate_in_one = search("7k/R7/1R6/8/8/8/8/K7 w - - 0 1", 4);
-    let mate_in_two = search("7k/8/R7/1R6/8/8/8/K7 w - - 0 1", 4);
+    // One ply deeper than the mate needs: its first move can be reduced.
+    let mate_in_two = search("7k/8/R7/1R6/8/8/8/K7 w - - 0 1", 5);
     assert!(is_winning_mate(mate_in_one), "got {mate_in_one}");
     assert!(is_winning_mate(mate_in_two), "got {mate_in_two}");
     assert!(mate_in_one > mate_in_two, "{mate_in_one} vs {mate_in_two}");
@@ -347,13 +349,14 @@ fn best_move_stores_a_reusable_score_for_the_root() {
         let pos = Position::from_fen(fen).expect("valid FEN");
         let mut table = table();
         let mut searcher = Searcher::new(vec![zobrist_hash(&pos)], None, &mut table);
-        let first = searcher.search_root(&pos, 3);
+        // Depth 2: late move reductions, absent at the root, do not apply yet.
+        let first = searcher.search_root(&pos, 2);
         // The table now holds the root: same score as a search from scratch.
         assert_eq!(
-            searcher.pvs(&pos, 3, 0, -INFINITY, INFINITY, true),
-            Some(alpha_beta(&pos, 3, 0, -INFINITY, INFINITY)),
+            searcher.pvs(&pos, 2, 0, -INFINITY, INFINITY, true),
+            Some(alpha_beta(&pos, 2, 0, -INFINITY, INFINITY)),
             "{fen}"
         );
-        assert_eq!(searcher.search_root(&pos, 3), first, "{fen}");
+        assert_eq!(searcher.search_root(&pos, 2), first, "{fen}");
     }
 }
