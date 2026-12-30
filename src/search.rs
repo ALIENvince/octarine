@@ -136,7 +136,7 @@ impl<'table> Searcher<'table> {
         can_null: bool,
     ) -> Option<Score> {
         self.history.push(zobrist_hash(next_pos));
-        let score = self.alpha_beta_negamax(next_pos, depth - 1, ply + 1, -beta, -alpha, can_null);
+        let score = self.pvs(next_pos, depth - 1, ply + 1, -beta, -alpha, can_null);
         self.history.pop();
         let score = -score?;
         Some(score)
@@ -172,7 +172,7 @@ impl<'table> Searcher<'table> {
     }
 
     #[must_use]
-    pub fn alpha_beta_negamax(
+    pub fn pvs(
         &mut self,
         pos: &Position,
         depth: u8,
@@ -256,7 +256,7 @@ impl<'table> Searcher<'table> {
     }
 
     #[must_use]
-    pub fn best_move(&mut self, pos: &Position, depth: u8) -> Option<Move> {
+    pub fn search_root(&mut self, pos: &Position, depth: u8) -> Option<Move> {
         let mut tt_move: Option<Move> = None;
         if let Some(entry) = self.probe(0) {
             tt_move = Some(entry.best_move);
@@ -315,11 +315,11 @@ pub fn iterative_deepening(
     let start = Instant::now();
     let hard_limit = Some(start + limits.hard);
     let mut searcher = Searcher::new(game.history().to_vec(), None, table);
-    let mut best = searcher.best_move(game.position(), 1);
+    let mut best = searcher.search_root(game.position(), 1);
     searcher.hard_limit = hard_limit;
     for depth in 2..=max_depth {
         if start.elapsed() <= limits.soft
-            && let Some(res) = searcher.best_move(game.position(), depth)
+            && let Some(res) = searcher.search_root(game.position(), depth)
         {
             best = Some(res);
         }
@@ -335,7 +335,7 @@ pub fn best_move(
     table: &mut TranspositionTable,
 ) -> Option<Move> {
     let mut searcher = Searcher::new(game.history().to_vec(), hard_limit, table);
-    searcher.best_move(game.position(), depth)
+    searcher.search_root(game.position(), depth)
 }
 
 fn is_quiet(pos: &Position, mv: Move) -> bool {
