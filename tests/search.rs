@@ -66,8 +66,8 @@ fn takes_a_hanging_queen() {
 fn leaves_a_defended_pawn_alone() {
     // Qxd5 would win a pawn at depth 1 without quiescence, which sees cxd5.
     let fen = "k7/8/2p5/3p4/8/8/8/3QK3 w - - 0 1";
-    assert_eq!(search(fen, 1), 838);
-    assert_eq!(search(fen, 2), 799);
+    assert_eq!(search(fen, 1), 816);
+    assert_eq!(search(fen, 2), 778);
 }
 
 #[test]

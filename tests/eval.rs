@@ -45,10 +45,11 @@ fn white_piece_on(piece: char, square: &str) -> i32 {
 #[test]
 fn each_piece_adds_its_value_and_its_square_bonus() {
     // (piece, square, phase, middlegame score, endgame score)
+    // A lone pawn is passed: its last term is the passed pawn bonus.
     for (piece, square, phase, mg, eg) in [
-        ('P', "e4", 0, 82 + 17, 94 - 7),
-        ('P', "e2", 0, 82 - 15, 94 + 13),
-        ('P', "a7", 0, 82 + 98, 94 + 178),
+        ('P', "e4", 0, 82 + 17 + 5, 94 - 7 + 15),
+        ('P', "e2", 0, 82 - 15, 94 + 13 + 5),
+        ('P', "a7", 0, 82 + 98 + 30, 94 + 178 + 80),
         ('N', "e4", 1, 337 + 28, 281 + 16),
         ('N', "a1", 1, 337 - 105, 281 - 29),
         ('B', "b2", 1, 365 + 15, 297 - 18),
@@ -98,9 +99,9 @@ fn both_colors_are_evaluated_the_same_way() {
 
 #[test]
 fn every_piece_is_counted() {
-    // White: pawns on a2, b2 and c2. Black: rook on d5.
+    // White: pawns on a2, b2 and c2, all passed. Black: rook on d5.
     let mg = 3 * 82 - 35 - 1 - 20 - (477 - 1);
-    let eg = 3 * 94 + 13 + 8 + 8 - (512 + 4);
+    let eg = 3 * (94 + 5) + 13 + 8 + 8 - (512 + 4);
     let expected = blend(mg, eg, 2);
     assert_eq!(eval("4k3/8/8/3r4/8/8/PPP5/4K3 w - - 0 1"), expected);
 }
@@ -111,4 +112,40 @@ fn developing_towards_the_center_scores_better() {
     let nf6 = eval("rnbqkb1r/pppppppp/5n2/8/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 1 2");
     let nh6 = eval("rnbqkb1r/pppppppp/7n/8/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 1 2");
     assert!(nf6 < nh6, "Nf6: {nf6}, Nh6: {nh6}");
+}
+
+/// Endgame score of a white pawn on e5 against one black pawn on `square`.
+/// The black pawn's own value is added back, so only White's pawn is left.
+fn e5_pawn_against(square: &str, black_pawn: i32) -> i32 {
+    let file = usize::from(square.as_bytes()[0] - b'a');
+    let rank = usize::from(square.as_bytes()[1] - b'1');
+    let mut board = vec![vec!['1'; 8]; 8];
+    board[0][4] = 'K';
+    board[7][4] = 'k';
+    board[4][4] = 'P';
+    board[rank][file] = 'p';
+    let ranks: Vec<String> = board.iter().rev().map(|r| r.iter().collect()).collect();
+    eval(&format!("{} w - - 0 1", ranks.join("/"))) + black_pawn
+}
+
+#[test]
+fn a_pawn_is_passed_when_no_enemy_pawn_can_stop_it() {
+    let pawn = 94 - 2; // PeSTO, endgame, e5 (relative rank 4)
+    let passed = pawn + 30;
+    // In front, on the same file or next to it: not passed, and neither is Black's pawn.
+    assert_eq!(e5_pawn_against("e6", 94), pawn, "blocked");
+    assert_eq!(e5_pawn_against("d6", 94 + 1), pawn, "guarded from the left");
+    assert_eq!(e5_pawn_against("f7", 94), pawn, "guarded from the right");
+    // Two files away, or level with the pawn: both pawns are passed.
+    assert_eq!(e5_pawn_against("g6", 94 - 1 + 10), passed, "too far");
+    assert_eq!(e5_pawn_against("d5", 94 - 7 + 15), passed, "level");
+}
+
+#[test]
+fn passed_pawn_bonuses_add_up() {
+    // Pawns far apart, kings only: the phase is 0 everywhere and nothing else changes.
+    let one = eval("4k3/8/8/P7/8/8/8/4K3 w - - 0 1");
+    let other = eval("4k3/8/8/7P/8/8/8/4K3 w - - 0 1");
+    let both = eval("4k3/8/8/P6P/8/8/8/4K3 w - - 0 1");
+    assert_eq!(both, one + other);
 }
