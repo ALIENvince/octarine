@@ -149,6 +149,28 @@ impl<'table> Searcher<'table> {
         Some(entry)
     }
 
+    fn search_move(
+        &mut self,
+        next_pos: &Position,
+        depth: u8,
+        ply: u8,
+        alpha: Score,
+        beta: Score,
+        best_move: Option<Move>,
+    ) -> Option<Score> {
+        let score = if best_move.is_none() {
+            self.search_child(next_pos, depth, ply, alpha, beta, true)?
+        } else {
+            let null_score = self.search_child(next_pos, depth, ply, alpha, alpha + 1, true)?;
+            if alpha < null_score && null_score < beta {
+                self.search_child(next_pos, depth, ply, alpha, beta, true)?
+            } else {
+                null_score
+            }
+        };
+        Some(score)
+    }
+
     #[must_use]
     pub fn alpha_beta_negamax(
         &mut self,
@@ -206,7 +228,9 @@ impl<'table> Searcher<'table> {
             if !next_pos.is_legal() {
                 continue;
             }
-            let score = self.search_child(&next_pos, depth, ply, alpha, beta, true)?;
+
+            let score = self.search_move(&next_pos, depth, ply, alpha, beta, best_move)?;
+
             if score > best {
                 best = score;
                 best_move = Some(mv);
@@ -247,7 +271,7 @@ impl<'table> Searcher<'table> {
             if !next_pos.is_legal() {
                 continue;
             }
-            let score = self.search_child(&next_pos, depth, 0, best_score, INFINITY, true)?;
+            let score = self.search_move(&next_pos, depth, 0, best_score, INFINITY, best_move)?;
             if score > best_score {
                 best_score = score;
                 best_move = Some(mv);
