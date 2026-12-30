@@ -11,6 +11,13 @@ const ROOK_WEIGHT: Score = 500;
 const QUEEN_WEIGHT: Score = 900;
 const KING_WEIGHT: Score = 0;
 
+const MAX_PHASE: i32 = 24;
+
+struct TaperedScore {
+    mg: Score,
+    eg: Score,
+}
+
 pub(crate) fn piece_value(piece: Piece) -> Score {
     match piece {
         Piece::Pawn => PAWN_WEIGHT,
@@ -22,20 +29,47 @@ pub(crate) fn piece_value(piece: Piece) -> Score {
     }
 }
 
-fn material(pos: &Position, color: Color) -> Score {
+/// How much material is left: 24 with all the pieces, 0 with kings and pawns only.
+///
+/// # Panics
+///
+/// Never in practice: the phase always fits in a `Score`.
+#[must_use]
+pub fn game_phase(pos: &Position) -> Score {
     let mut res = 0;
+    for color in Color::ALL {
+        res += 4 * pos.pieces(color, Piece::Queen).count();
+        res += 2 * pos.pieces(color, Piece::Rook).count();
+        res += pos.pieces(color, Piece::Bishop).count();
+        res += pos.pieces(color, Piece::Knight).count();
+    }
+    let res = Score::try_from(res).expect("phase fits in a Score");
+    res.min(MAX_PHASE)
+}
+
+fn material(pos: &Position, color: Color) -> TaperedScore {
+    let mut mg = 0;
     for piece in Piece::ALL {
         let mut bb = pos.pieces(color, piece);
         while let Some(square) = bb.pop_lowest() {
-            res += piece_value(piece) + square_bonus(piece, square, color);
+            mg += piece_value(piece) + square_bonus(piece, square, color);
         }
     }
-    res
+    let eg = mg;
+    TaperedScore { mg, eg }
 }
 
 #[must_use]
 pub fn evaluate(pos: &Position) -> Score {
-    material(pos, pos.side_to_move()) - material(pos, pos.side_to_move().opposite())
+    let (own_side, opp_side) = (
+        material(pos, pos.side_to_move()),
+        material(pos, pos.side_to_move().opposite()),
+    );
+
+    let mg = own_side.mg - opp_side.mg;
+    let eg = own_side.eg - opp_side.eg;
+    let phase = game_phase(pos);
+    (mg * phase + eg * (MAX_PHASE - phase)) / MAX_PHASE
 }
 
 fn square_bonus(piece: Piece, square: Square, color: Color) -> Score {
