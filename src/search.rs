@@ -203,9 +203,10 @@ impl<'table> Searcher<'table> {
             tt_move = Some(entry.best_move);
         }
 
+        let is_in_check = pos.is_in_check(pos.side_to_move());
         if can_null
             && depth >= 3
-            && !pos.is_in_check(pos.side_to_move())
+            && !is_in_check
             && pos.has_non_pawn_material(pos.side_to_move())
             && evaluate(pos) >= beta
         {
@@ -220,6 +221,7 @@ impl<'table> Searcher<'table> {
         let mut best = -INFINITY;
         let mut moves = generate_moves(pos);
         let mut best_move = None;
+        let mut legal_move_count = 0;
 
         self.sort_moves(&mut moves, tt_move, pos, ply);
 
@@ -229,7 +231,19 @@ impl<'table> Searcher<'table> {
                 continue;
             }
 
-            let score = self.search_move(&next_pos, depth, ply, alpha, beta, best_move)?;
+            let score = if depth >= 3 && !is_in_check && legal_move_count >= 3 && is_quiet(pos, mv)
+            {
+                let reduced =
+                    self.search_child(&next_pos, depth - 1, ply, alpha, alpha + 1, true)?;
+                if reduced > alpha {
+                    self.search_move(&next_pos, depth, ply, alpha, beta, best_move)?
+                } else {
+                    reduced
+                }
+            } else {
+                self.search_move(&next_pos, depth, ply, alpha, beta, best_move)?
+            };
+            legal_move_count += 1;
 
             if score > best {
                 best = score;
