@@ -49,13 +49,15 @@ pub fn game_phase(pos: &Position) -> Score {
 
 fn material(pos: &Position, color: Color) -> TaperedScore {
     let mut mg = 0;
+    let mut eg = 0;
     for piece in Piece::ALL {
         let mut bb = pos.pieces(color, piece);
         while let Some(square) = bb.pop_lowest() {
-            mg += piece_value(piece) + square_bonus(piece, square, color);
+            let bonus = square_bonus(piece, square, color);
+            mg += psqt::MG_VALUES[piece as usize] + bonus.mg;
+            eg += psqt::EG_VALUES[piece as usize] + bonus.eg;
         }
     }
-    let eg = mg;
     TaperedScore { mg, eg }
 }
 
@@ -72,7 +74,7 @@ pub fn evaluate(pos: &Position) -> Score {
     (mg * phase + eg * (MAX_PHASE - phase)) / MAX_PHASE
 }
 
-fn square_bonus(piece: Piece, square: Square, color: Color) -> Score {
+fn square_bonus(piece: Piece, square: Square, color: Color) -> TaperedScore {
     let rank = match color {
         Color::White => 7 - square.rank(),
         Color::Black => square.rank(),
@@ -81,11 +83,29 @@ fn square_bonus(piece: Piece, square: Square, color: Color) -> Score {
     let index = usize::from(rank * 8 + square.file());
 
     match piece {
-        Piece::Pawn => psqt::PAWN_TABLE[index],
-        Piece::Knight => psqt::KNIGHT_TABLE[index],
-        Piece::Bishop => psqt::BISHOP_TABLE[index],
-        Piece::Rook => psqt::ROOK_TABLE[index],
-        Piece::Queen => psqt::QUEEN_TABLE[index],
-        Piece::King => psqt::KING_TABLE[index],
+        Piece::Pawn => TaperedScore {
+            mg: psqt::MG_PAWN_TABLE[index],
+            eg: psqt::EG_PAWN_TABLE[index],
+        },
+        Piece::Knight => TaperedScore {
+            mg: psqt::MG_KNIGHT_TABLE[index],
+            eg: psqt::EG_KNIGHT_TABLE[index],
+        },
+        Piece::Bishop => TaperedScore {
+            mg: psqt::MG_BISHOP_TABLE[index],
+            eg: psqt::EG_BISHOP_TABLE[index],
+        },
+        Piece::Rook => TaperedScore {
+            mg: psqt::MG_ROOK_TABLE[index],
+            eg: psqt::EG_ROOK_TABLE[index],
+        },
+        Piece::Queen => TaperedScore {
+            mg: psqt::MG_QUEEN_TABLE[index],
+            eg: psqt::EG_QUEEN_TABLE[index],
+        },
+        Piece::King => TaperedScore {
+            mg: psqt::MG_KING_TABLE[index],
+            eg: psqt::EG_KING_TABLE[index],
+        },
     }
 }
