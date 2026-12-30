@@ -11,6 +11,7 @@ use crate::zobrist::zobrist_hash;
 
 const DRAW: Score = 0;
 const INFINITY: Score = Score::MAX;
+const HISTORY_MAX: Score = 1024;
 const MATE: Score = 100_000;
 const MATE_THRESHOLD: Score = MATE - 255;
 const MAX_PLY: usize = 256;
@@ -78,10 +79,22 @@ impl<'table> Searcher<'table> {
         }
     }
 
-    fn store_quiet_history(&mut self, side: Color, mv: Move, depth: u8) {
-        let depth = Score::from(depth);
-        let bonus = depth * depth;
-        self.quiet_history[side as usize][mv.from.index()][mv.to.index()] += bonus;
+    fn store_quiet_history(&mut self, side: Color, mv: Move, bonus: Score) {
+        let bonus = bonus.clamp(-HISTORY_MAX, HISTORY_MAX);
+        let entry = &mut self.quiet_history[side as usize][mv.from.index()][mv.to.index()];
+        *entry += bonus - *entry * bonus.abs() / HISTORY_MAX;
+    }
+
+    fn reward_quiet(&mut self, pos: &Position, depth: u8, ply: u8, mv: Move, failed: &[Move]) {
+        if !is_quiet(pos, mv) {
+            return;
+        }
+        let bonus = Score::from(depth).pow(2);
+        self.store_killer(ply, mv);
+        self.store_quiet_history(pos.side_to_move(), mv, bonus);
+        for &failed_move in failed {
+            self.store_quiet_history(pos.side_to_move(), failed_move, -bonus);
+        }
     }
 
     fn store_entry(&mut self, depth: u8, score: Score, ply: u8, bound: Bound, best_move: Move) {
@@ -222,6 +235,7 @@ impl<'table> Searcher<'table> {
         let mut moves = generate_moves(pos);
         let mut best_move = None;
         let mut legal_move_count = 0;
+        let mut failed_quiet_moves: Vec<Move> = Vec::new();
 
         self.sort_moves(&mut moves, tt_move, pos, ply);
 
@@ -257,11 +271,11 @@ impl<'table> Searcher<'table> {
             }
             alpha = alpha.max(best);
             if alpha >= beta {
-                if is_quiet(pos, mv) {
-                    self.store_killer(ply, mv);
-                    self.store_quiet_history(pos.side_to_move(), mv, depth);
-                }
+                self.reward_quiet(pos, depth, ply, mv, &failed_quiet_moves);
                 break;
+            }
+            if is_quiet(pos, mv) {
+                failed_quiet_moves.push(mv);
             }
         }
 
