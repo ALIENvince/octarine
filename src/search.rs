@@ -11,6 +11,7 @@ use crate::zobrist::zobrist_hash;
 
 const DRAW: Score = 0;
 const INFINITY: Score = Score::MAX;
+const HISTORY_DIV: Score = 32;
 const HISTORY_MAX: Score = 1024;
 const MATE: Score = 100_000;
 const MATE_THRESHOLD: Score = MATE - 255;
@@ -247,9 +248,11 @@ impl<'table> Searcher<'table> {
 
             let score = if depth >= 3 && !is_in_check && legal_move_count >= 3 && is_quiet(pos, mv)
             {
+                let history_score =
+                    self.quiet_history[pos.side_to_move() as usize][mv.from.index()][mv.to.index()];
                 let reduced = self.search_child(
                     &next_pos,
-                    depth - reduction(depth, legal_move_count + 1),
+                    depth - reduction(depth, legal_move_count + 1, history_score),
                     ply,
                     alpha,
                     alpha + 1,
@@ -384,9 +387,10 @@ fn is_quiet(pos: &Position, mv: Move) -> bool {
     clippy::cast_sign_loss,
     reason = "the reduction is small and positive, only its integer part matters"
 )]
-fn reduction(depth: u8, rank: u8) -> u8 {
-    let res = 0.78 + f64::from(depth).ln() * f64::from(rank).ln() / 2.47;
-    (res as u8).min(depth - 1)
+fn reduction(depth: u8, rank: u8, history: Score) -> u8 {
+    let res = (0.78 + f64::from(depth).ln() * f64::from(rank).ln() / 2.47) as Score;
+    let correction = (history / HISTORY_DIV) as Score;
+    (res - correction).clamp(1, Score::from(depth) - 1) as u8
 }
 
 fn no_move_score(pos: &Position, ply: u8) -> Score {
