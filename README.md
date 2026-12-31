@@ -81,6 +81,7 @@ I restarted from scratch in early December 2026. The dates show when each step w
 - [x] First evaluation: material, then piece-square tables *(Dec 24 and 25)*
 - [x] First search: negamax, then alpha-beta *(Dec 24 and 25)*
 - [x] UCI protocol, to play in a chess interface *(Dec 25)*
+- [x] Zobrist hashing: a 64-bit key for each position *(Dec 27)*
 - [x] Repetition detection and time management *(Dec 27 and 28)*
 
 **3. A better search** (in progress)
@@ -103,7 +104,7 @@ I restarted from scratch in early December 2026. The dates show when each step w
 - [ ] Automatic tuning of all the values
 
 **5. Speed** (later)
-- [ ] Incremental hashing, no allocation, magic bitboards
+- [ ] Incremental Zobrist hashing, no allocation, magic bitboards
 - [ ] Multithreading
 
 ## Usage
