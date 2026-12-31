@@ -37,6 +37,8 @@ Latest results against other engines, 100 games each, 10 seconds + 0.1 per move:
 
 Rustic was played by a slightly older version of Octarine.
 
+Version 0.7.0 is 246 ± 56 Elo stronger than 0.6.0, measured over 200 games.
+
 What each technique brought, new version against old version:
 
 | Technique | Elo gain | Better? |
