@@ -434,3 +434,29 @@ fn depth_zero_can_answer_a_check_with_a_quiet_move() {
     let score = search("k3r3/8/8/8/8/8/8/4K2R w - - 0 1", 0);
     assert!(!is_winning_mate(-score), "got {score}");
 }
+
+#[test]
+fn skipping_quiet_evasions_never_hides_or_invents_a_mate() {
+    // In check, the engine may stop at the first move that avoids mate: its score can be lower
+    // than with every evasion, but both must agree on whether the king is mated.
+    // Few pieces on purpose: without pruning, checks and captures explode.
+    let positions = [
+        "8/2p5/3p4/KP5r/1R3p1k/8/4P1P1/8 w - - 0 1",
+        "3rk3/1p3p2/2p1n3/3p4/2P1P3/1N6/1P3P2/3RK3 b - - 0 1",
+        "4k3/1p3p2/8/3r4/8/2N5/1P3P2/R3K3 w - - 0 1",
+        "4k3/1p3p2/8/3r4/8/2N5/1P3P2/R3K3 b - - 0 1",
+    ];
+    for fen in positions {
+        let pos = Position::from_fen(fen).expect("valid FEN");
+        let replies = generate_moves(&pos).into_iter().map(|mv| pos.make_move(mv));
+        for next_pos in replies.filter(Position::is_legal) {
+            if !next_pos.is_in_check(next_pos.side_to_move()) {
+                continue;
+            }
+            let got = alpha_beta(&next_pos, 0, 0, -INFINITY, INFINITY);
+            let full = plain_quiescence(&next_pos, 0);
+            assert!(got <= full, "{fen}: got {got}, every evasion gives {full}");
+            assert_eq!(is_winning_mate(-got), is_winning_mate(-full), "{fen}");
+        }
+    }
+}
