@@ -305,7 +305,7 @@ impl<'engine> Searcher<'engine> {
     }
 
     #[must_use]
-    pub fn search_root(&mut self, pos: &Position, depth: u8) -> Option<Move> {
+    pub fn search_root(&mut self, pos: &Position, depth: u8) -> Option<(Move, Score)> {
         let mut tt_move: Option<Move> = None;
         if let Some(entry) = self.probe(0) {
             tt_move = Some(entry.best_move);
@@ -323,7 +323,7 @@ impl<'engine> Searcher<'engine> {
             let Some(score) =
                 self.search_move(&next_pos, depth, 0, best_score, INFINITY, best_move)
             else {
-                return best_move;
+                return best_move.map(|t| (t, best_score));
             };
             if score > best_score {
                 best_score = score;
@@ -334,7 +334,7 @@ impl<'engine> Searcher<'engine> {
         if let Some(mv) = best_move {
             self.store_entry(depth, best_score, 0, Bound::Exact, mv);
         }
-        best_move
+        best_move.map(|t| (t, best_score))
     }
 }
 
@@ -378,7 +378,7 @@ pub fn iterative_deepening(
             best = Some(res);
         }
     }
-    best
+    best.map(|(mv, _)| mv)
 }
 
 #[must_use]
@@ -390,7 +390,9 @@ pub fn best_move(
     quiet_history: &mut QuietHistory,
 ) -> Option<Move> {
     let mut searcher = Searcher::new(game.history().to_vec(), hard_limit, table, quiet_history);
-    searcher.search_root(game.position(), depth)
+    searcher
+        .search_root(game.position(), depth)
+        .map(|(mv, _)| mv)
 }
 
 fn is_quiet(pos: &Position, mv: Move) -> bool {
