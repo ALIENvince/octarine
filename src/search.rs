@@ -320,7 +320,11 @@ impl<'engine> Searcher<'engine> {
             if !next_pos.is_legal() {
                 continue;
             }
-            let score = self.search_move(&next_pos, depth, 0, best_score, INFINITY, best_move)?;
+            let Some(score) =
+                self.search_move(&next_pos, depth, 0, best_score, INFINITY, best_move)
+            else {
+                return best_move;
+            };
             if score > best_score {
                 best_score = score;
                 best_move = Some(mv);

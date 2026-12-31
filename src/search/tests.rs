@@ -285,3 +285,19 @@ fn a_reduced_search_keeps_at_least_one_ply() {
         }
     }
 }
+
+#[test]
+fn a_search_is_none_if_times_up_before_first_move() {
+    let pos = Position::from_fen(START_FEN).expect("valid FEN");
+    let mut table = TranspositionTable::new(1 << 16);
+    let mut quiet_history = no_history();
+    let mut searcher = Searcher::new(
+        vec![zobrist_hash(&pos)],
+        Some(Instant::now()),
+        &mut table,
+        &mut quiet_history,
+    );
+
+    let res = searcher.search_root(&pos, 4);
+    assert!(res.is_none());
+}
