@@ -1,5 +1,7 @@
 //! Tests for the UCI module.
 
+use std::time::{Duration, Instant};
+
 use octarine::moves::{Move, MoveKind};
 use octarine::position::Position;
 use octarine::types::{CastleSide, Piece, Square};
@@ -174,6 +176,27 @@ fn run_ignores_unknown_commands_and_empty_lines() {
 fn run_plays_a_legal_move_from_the_starting_position() {
     let text = answered_move("go movetime 1000\nquit\n");
     assert!(parse(START, &text).is_some(), "illegal move {text:?}");
+}
+
+#[test]
+fn run_stops_at_the_requested_depth() {
+    // White mates in two with Ra6 only: three plies are needed to see it.
+    let fen = "kbK5/pp6/1P6/8/8/8/8/R7 w - - 0 1";
+    let play = |go: &str| answered_move(&format!("position fen {fen}\n{go}\nquit\n"));
+    assert_ne!(play("go depth 1"), "a1a6");
+    assert_eq!(play("go depth 3"), "a1a6");
+}
+
+#[test]
+fn run_respects_the_depth_and_the_time_together() {
+    // Loose on purpose: test machines can be slow.
+    let limit = Duration::from_secs(5);
+    for go in ["go depth 1 movetime 60000", "go depth 64 movetime 50"] {
+        let start = Instant::now();
+        let text = answered_move(&format!("{go}\nquit\n"));
+        assert!(parse(START, &text).is_some(), "illegal move {text:?}");
+        assert!(start.elapsed() < limit, "{go} took {:?}", start.elapsed());
+    }
 }
 
 #[test]

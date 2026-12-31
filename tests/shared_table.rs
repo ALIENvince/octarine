@@ -47,7 +47,7 @@ fn iterative_deepening_leaves_its_result_in_the_table() {
     let found = iterative_deepening(
         &Game::new(pos),
         3,
-        &limits(),
+        Some(&limits()),
         &mut table,
         &mut quiet_history,
     );
@@ -63,7 +63,9 @@ fn a_table_kept_during_the_game_does_not_delay_the_mate() {
     let mut table = table();
     let mut quiet_history = no_history();
     let mut plies = 0;
-    while let Some(mv) = iterative_deepening(&game, 4, &limits(), &mut table, &mut quiet_history) {
+    while let Some(mv) =
+        iterative_deepening(&game, 4, Some(&limits()), &mut table, &mut quiet_history)
+    {
         game.play(mv);
         plies += 1;
         assert!(plies <= 3, "the mate is delayed");
@@ -76,6 +78,6 @@ fn iterative_deepening_leaves_its_scores_in_the_quiet_history() {
     let mut quiet_history = no_history();
     // Kiwipete would not do: at this depth, only captures cause cutoffs there.
     let game = Game::new(position(START));
-    let _ = iterative_deepening(&game, 4, &limits(), &mut table(), &mut quiet_history);
+    let _ = iterative_deepening(&game, 4, Some(&limits()), &mut table(), &mut quiet_history);
     assert_ne!(quiet_history, no_history());
 }

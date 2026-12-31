@@ -41,10 +41,26 @@ fn reaches_the_maximum_depth_when_there_is_time() {
     let found = iterative_deepening(
         &game,
         3,
-        &limits(Duration::from_secs(60)),
+        Some(&limits(Duration::from_secs(60))),
         &mut table(),
         &mut no_history(),
     );
+    assert!(is_mate(found), "got {found:?}");
+}
+
+#[test]
+fn reaches_the_maximum_depth_without_any_limit() {
+    let game = game(MATE_IN_TWO);
+    let shallow = best_move(&game, 1, None, &mut table(), &mut no_history());
+    // Both moves mate in two: which one is played depends on the move order.
+    let mates = ["a2a7", "b1b7"];
+    let is_mate = |mv: Option<Move>| mv.is_some_and(|mv| mates.contains(&mv.to_string().as_str()));
+    assert!(
+        !is_mate(shallow),
+        "the position must tell the depths apart, got {shallow:?}"
+    );
+
+    let found = iterative_deepening(&game, 3, None, &mut table(), &mut no_history());
     assert!(is_mate(found), "got {found:?}");
 }
 
@@ -54,7 +70,7 @@ fn plays_the_depth_one_move_without_any_time() {
     let found = iterative_deepening(
         &game,
         3,
-        &limits(Duration::ZERO),
+        Some(&limits(Duration::ZERO)),
         &mut table(),
         &mut no_history(),
     );
@@ -71,7 +87,7 @@ fn stops_long_before_the_maximum_depth_when_time_is_spent() {
     let found = iterative_deepening(
         &game(KIWIPETE),
         50,
-        &limits(Duration::from_millis(1)),
+        Some(&limits(Duration::from_millis(1))),
         &mut table(),
         &mut no_history(),
     );
@@ -86,7 +102,7 @@ fn finds_no_move_when_the_game_is_over() {
         let found = iterative_deepening(
             &game(fen),
             5,
-            &limits(Duration::from_secs(1)),
+            Some(&limits(Duration::from_secs(1))),
             &mut table(),
             &mut no_history(),
         );

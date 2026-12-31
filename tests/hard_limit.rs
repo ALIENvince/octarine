@@ -77,7 +77,7 @@ fn the_hard_limit_interrupts_a_depth_and_keeps_a_move() {
     let found = iterative_deepening(
         &Game::new(position()),
         ENDLESS,
-        &limits,
+        Some(&limits),
         &mut table(),
         &mut no_history(),
     );
