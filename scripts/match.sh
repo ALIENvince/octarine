@@ -3,7 +3,8 @@
 #
 # Usage: scripts/match.sh <new> <old> [rounds]
 #   <new>, <old>  a git revision (e.g. HEAD, v0.1.0), "." for the working tree,
-#                 or "stockfish:1350" for Stockfish limited to that Elo
+#                 or "stockfish:1350" for Stockfish limited to that Elo;
+#                 add "+feature,feature" to build with Cargo features
 #   rounds        pairs of games, each opening is played with both colors (default: 200)
 #
 # Environment: TC (time control, default 10+0.1), CONCURRENCY (default: half the cores),
@@ -11,7 +12,7 @@
 set -euo pipefail
 
 if [[ $# -lt 2 ]]; then
-    sed -n '2,11s/^# \{0,1\}//p' "$0"
+    sed -n '2,12s/^# \{0,1\}//p' "$0"
     exit 1
 fi
 
@@ -25,23 +26,28 @@ mkdir -p "$out"
 
 # Builds a version and prints the path of its binary.
 build() {
-    local rev=$1 name src
+    local rev=${1%%+*} features="" name src bin
+    if [[ $1 == *+* ]]; then
+        features=${1#*+}
+    fi
     if [[ $rev == . ]]; then
         name=worktree
         src=$root
     else
         name=$(git -C "$root" rev-parse --short "$rev^{commit}")
         src=$out/src-$name
-        if [[ ! -x $out/octarine-$name ]]; then
+        if [[ ! -e $src/Cargo.toml ]]; then
             mkdir -p "$src"
             git -C "$root" archive "$name" | tar -x -C "$src"
         fi
     fi
-    if [[ $rev == . || ! -x $out/octarine-$name ]]; then
-        (cd "$src" && CARGO_TARGET_DIR=$out/build-$name cargo build --release --quiet)
-        cp "$out/build-$name/release/octarine" "$out/octarine-$name"
+    bin=$out/octarine-$name${features:++$features}
+    if [[ $rev == . || ! -x $bin ]]; then
+        (cd "$src" && CARGO_TARGET_DIR=$out/build-$name cargo build --release --quiet \
+            ${features:+--features "$features"})
+        cp "$out/build-$name/release/octarine" "$bin"
     fi
-    echo "$out/octarine-$name"
+    echo "$bin"
 }
 
 # Fills the array `engine` with the fastchess arguments of a version.

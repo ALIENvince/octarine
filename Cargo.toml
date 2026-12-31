@@ -3,6 +3,14 @@ name = "octarine"
 version = "0.6.0"
 edition = "2024"
 
+# Temporary switches, to compare variants in matches: `scripts/match.sh HEAD HEAD+<feature>`.
+# To settle once static exchange evaluation is in place.
+[features]
+# Quiescence: ignore checks (captures only, and the evaluation always counts).
+no-qs-evasions = []
+# Quiescence: in check, search every move, even once one of them avoids mate.
+qs-all-evasions = []
+
 [dependencies]
 
 [lints.rust]
