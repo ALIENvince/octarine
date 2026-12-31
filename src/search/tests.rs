@@ -301,3 +301,33 @@ fn a_search_is_none_if_times_up_before_first_move() {
     let res = searcher.search_root(&pos, 4);
     assert!(res.is_none());
 }
+
+#[test]
+fn a_search_keeps_best_move() {
+    const DEPTH: u8 = 4;
+    let pos = Position::from_fen(START_FEN).expect("valid FEN");
+    let mut time = Duration::from_micros(200);
+    // The right moment depends on the machine: give a little more time until the search
+    // is stopped after its first move, but before its last one.
+    loop {
+        let mut table = TranspositionTable::new(1 << 16);
+        let mut quiet_history = no_history();
+        let mut searcher = Searcher::new(
+            vec![zobrist_hash(&pos)],
+            None,
+            &mut table,
+            &mut quiet_history,
+        );
+        searcher.search_root(&pos, DEPTH - 1).expect("no limit");
+
+        searcher.hard_limit = Some(Instant::now() + time);
+        let found = searcher.search_root(&pos, DEPTH);
+        // Only a finished search stores its result.
+        let stored = searcher.probe(0).expect("stored by the first search").depth;
+        assert!(stored < DEPTH, "finished without ever keeping a move");
+        if found.is_some() {
+            return;
+        }
+        time = time * 11 / 10;
+    }
+}
