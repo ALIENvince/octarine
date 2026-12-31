@@ -113,12 +113,13 @@ impl<'engine> Searcher<'engine> {
         }
     }
 
-    fn quiescence(&self, pos: &Position, mut alpha: Score, beta: Score) -> Option<Score> {
+    fn quiescence(&self, pos: &Position, ply: u8, mut alpha: Score, beta: Score) -> Option<Score> {
         if self.is_time_up() {
             return None;
         }
+        let in_check = pos.is_in_check(pos.side_to_move());
 
-        let mut best = evaluate(pos);
+        let mut best = if in_check { -INFINITY } else { evaluate(pos) };
         if best >= beta {
             return Some(best);
         }
@@ -128,17 +129,20 @@ impl<'engine> Searcher<'engine> {
         moves.sort_by_key(|&mv| -move_score(pos, mv));
 
         for mv in moves {
-            if pos.piece_at(mv.to).is_none() {
+            if !in_check && pos.piece_at(mv.to).is_none() {
                 continue;
             }
             let next_pos = pos.make_move(mv);
             if next_pos.is_legal() {
-                best = best.max(-self.quiescence(&next_pos, -beta, -alpha)?);
+                best = best.max(-self.quiescence(&next_pos, ply + 1, -beta, -alpha)?);
                 alpha = alpha.max(best);
                 if alpha >= beta {
                     break;
                 }
             }
+        }
+        if in_check && best == -INFINITY {
+            return Some(no_move_score(pos, ply));
         }
         Some(best)
     }
@@ -208,7 +212,7 @@ impl<'engine> Searcher<'engine> {
         }
 
         if depth == 0 {
-            return self.quiescence(pos, alpha, beta);
+            return self.quiescence(pos, ply, alpha, beta);
         }
 
         let mut tt_move: Option<Move> = None;
