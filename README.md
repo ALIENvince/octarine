@@ -88,7 +88,7 @@ I restarted from scratch in early December 2026. The dates show when each step w
 - [ ] Aspiration windows, check and singular extensions
 
 **4. A better evaluation** (in progress)
-- [x] Tapered evaluation: middlegame and endgame *(Dec 30)*
+- [x] Tapered evaluation with the PeSTO tables: one score for the middlegame, one for the endgame *(Dec 30, +249 Elo)*
 - [x] Passed pawns and pawn structure *(Dec 30 and 31)*
 - [ ] Mobility and bishop pair
 - [ ] Threats
