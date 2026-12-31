@@ -362,17 +362,17 @@ fn score_from_tt(score: Score, ply: u8) -> Score {
 pub fn iterative_deepening(
     game: &Game,
     max_depth: u8,
-    limits: &Limits,
+    limits: Option<&Limits>,
     table: &mut TranspositionTable,
     quiet_history: &mut QuietHistory,
 ) -> Option<Move> {
     let start = Instant::now();
-    let hard_limit = Some(start + limits.hard);
+    let hard_limit = limits.map(|limits| start + limits.hard);
     let mut searcher = Searcher::new(game.history().to_vec(), None, table, quiet_history);
     let mut best = searcher.search_root(game.position(), 1);
     searcher.hard_limit = hard_limit;
     for depth in 2..=max_depth {
-        if start.elapsed() <= limits.soft
+        if limits.is_none_or(|l| start.elapsed() <= l.soft)
             && let Some(res) = searcher.search_root(game.position(), depth)
         {
             best = Some(res);

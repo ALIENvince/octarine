@@ -6,7 +6,7 @@ use crate::game::Game;
 use crate::movegen::generate_moves;
 use crate::moves::Move;
 use crate::position::Position;
-use crate::search::{Limits, best_move, iterative_deepening};
+use crate::search::{Limits, iterative_deepening};
 use crate::types::Color;
 
 const DEPTH: u8 = 5;
@@ -48,6 +48,11 @@ fn go_value(args: &str, name: &str) -> Option<i64> {
     let time_word = words.next()?;
 
     time_word.parse().ok()
+}
+
+fn go_depth(args: &str) -> Option<u8> {
+    let depth = go_value(args, "depth")?;
+    u8::try_from(depth.clamp(1, i64::from(MAX_DEPTH))).ok()
 }
 
 #[must_use]
@@ -116,23 +121,22 @@ pub fn run(input: impl BufRead, mut output: impl Write) -> io::Result<()> {
                 let side = engine.game.position().side_to_move();
                 engine.decay_history();
 
-                let mv = if let Some(budget) = go_budget(arg, side) {
-                    iterative_deepening(
-                        &engine.game,
-                        MAX_DEPTH,
-                        &budget,
-                        &mut engine.table,
-                        &mut engine.quiet_history,
-                    )
+                let budget = go_budget(arg, side);
+                let max_depth = if let Some(depth) = go_depth(arg) {
+                    depth
+                } else if budget.is_none() {
+                    DEPTH
                 } else {
-                    best_move(
-                        &engine.game,
-                        DEPTH,
-                        None,
-                        &mut engine.table,
-                        &mut engine.quiet_history,
-                    )
+                    MAX_DEPTH
                 };
+
+                let mv = iterative_deepening(
+                    &engine.game,
+                    max_depth,
+                    budget.as_ref(),
+                    &mut engine.table,
+                    &mut engine.quiet_history,
+                );
 
                 if let Some(mv) = mv {
                     writeln!(output, "bestmove {mv}")?;
