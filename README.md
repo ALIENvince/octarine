@@ -9,6 +9,8 @@ The name comes from the eighth colour in Terry Pratchett's Discworld, and from t
 
 Octarine also plays on Lichess, as [OctarineCore](https://lichess.org/@/OctarineCore), when I have the bot running.
 
+Looking for a sparring partner, for you or for your engine? Feel free to clone the repo and play against Octarine at home: see [Usage](#usage).
+
 ## How I work
 
 I add one thing at a time, and I always go through the same loop:
@@ -157,4 +159,4 @@ Claude and I looked at how these engines do things, then I wrote my own version.
 
 ## License
 
-There is no license yet. It will come later, with a better version: Octarine is still in development, and I'd rather people didn't start from an unfinished base.
+There is no license yet. It will come later, with a better version: Octarine is still in development, and I'd rather people didn't start from an unfinished base. Until then, you're welcome to clone it, build it and play against it if you need a local sparring partner.
