@@ -117,7 +117,7 @@ impl<'engine> Searcher<'engine> {
         if self.is_time_up() {
             return None;
         }
-        let in_check = pos.is_in_check(pos.side_to_move());
+        let in_check = !cfg!(feature = "no-qs-evasions") && pos.is_in_check(pos.side_to_move());
 
         let mut best = if in_check { -INFINITY } else { evaluate(pos) };
         if best >= beta {
@@ -129,7 +129,12 @@ impl<'engine> Searcher<'engine> {
         moves.sort_by_key(|&mv| -move_score(pos, mv));
 
         for mv in moves {
-            if !in_check && pos.piece_at(mv.to).is_none() {
+            let skip_quiets = if cfg!(feature = "qs-all-evasions") {
+                !in_check
+            } else {
+                best > -MATE_THRESHOLD
+            };
+            if skip_quiets && pos.piece_at(mv.to).is_none() {
                 continue;
             }
             let next_pos = pos.make_move(mv);
