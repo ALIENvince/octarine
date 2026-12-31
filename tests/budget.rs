@@ -53,3 +53,21 @@ fn negative_clock_gives_a_zero_budget() {
     assert_eq!(limits.soft, Duration::ZERO);
     assert_eq!(limits.hard, Duration::ZERO);
 }
+
+#[test]
+fn a_fixed_time_is_spent_in_full() {
+    for side in [Color::White, Color::Black] {
+        assert_eq!(budget("movetime 5000", side), Some((5000, 5000)));
+    }
+}
+
+#[test]
+fn a_fixed_time_is_found_anywhere_and_wins_over_the_clock() {
+    let args = "wtime 60000 btime 60000 depth 10 movetime 300";
+    assert_eq!(budget(args, Color::White), Some((300, 300)));
+}
+
+#[test]
+fn a_negative_fixed_time_is_no_time_at_all() {
+    assert_eq!(budget("movetime -5", Color::White), Some((0, 0)));
+}
