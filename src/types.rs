@@ -208,6 +208,7 @@ impl Square {
 pub struct BitBoard(u64);
 impl BitBoard {
     pub const EMPTY: Self = Self(0u64);
+    pub const RANK_1: Self = Self(0xFF);
     pub const RANK_2: Self = Self(0xFF00);
     pub const RANK_7: Self = Self(0x00FF_0000_0000_0000);
     pub const FILE_A: Self = Self(0x0101_0101_0101_0101);
@@ -248,17 +249,30 @@ impl BitBoard {
     }
 
     #[must_use]
+    pub fn east(self) -> Self {
+        Self((self & !BitBoard::FILE_H).0 << 1)
+    }
+
+    #[must_use]
+    pub fn west(self) -> Self {
+        Self((self & !BitBoard::FILE_A).0 >> 1)
+    }
+
+    #[must_use]
     pub fn north_east(self) -> Self {
         Self((self & !BitBoard::FILE_H).0 << 9)
     }
+
     #[must_use]
     pub fn north_west(self) -> Self {
         Self((self & !BitBoard::FILE_A).0 << 7)
     }
+
     #[must_use]
     pub fn south_east(self) -> Self {
         Self((self & !BitBoard::FILE_H).0 >> 7)
     }
+
     #[must_use]
     pub fn south_west(self) -> Self {
         Self((self & !BitBoard::FILE_A).0 >> 9)
@@ -273,6 +287,22 @@ impl BitBoard {
         Some(Square::from_index(
             u8::try_from(save.trailing_zeros()).ok()?,
         ))
+    }
+
+    #[must_use]
+    pub fn file(file: u8) -> Self {
+        Self(BitBoard::FILE_A.0 << file)
+    }
+
+    #[must_use]
+    pub fn rank(rank: u8) -> Self {
+        Self(BitBoard::RANK_1.0 << (8 * rank))
+    }
+
+    #[must_use]
+    pub fn adjacent_files(file: u8) -> Self {
+        let column = BitBoard::file(file);
+        column.east() | column.west()
     }
 }
 
