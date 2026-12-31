@@ -18,6 +18,13 @@ fn millis(ms: i64) -> Duration {
 
 #[must_use]
 pub fn go_budget(args: &str, side: Color) -> Option<Limits> {
+    if let Some(movetime) = go_value(args, "movetime") {
+        return Some(Limits {
+            soft: millis(movetime),
+            hard: millis(movetime),
+        });
+    }
+
     let (time, inc) = match side {
         Color::White => (go_value(args, "wtime"), go_value(args, "winc")),
         Color::Black => (go_value(args, "btime"), go_value(args, "binc")),
