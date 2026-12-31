@@ -50,14 +50,17 @@ What each technique brought, new version against old version:
 | Principal variation search | +35 ± 38 | 96 % |
 | Late move reductions | +28 ± 39 | 92 % |
 | Reductions adjusted by history | +28 ± 41 | 91 % |
-| Passed pawns | +23 ± 41 | 88 % |
-| Answering checks in quiescence | +21 ± 41 | 86 % |
-| Pawn structure | +19 ± 41 | 81 % |
+| Passed pawns | +23 ± 41 | 86 % |
+| Answering checks in quiescence | +21 ± 41 | 84 % |
+| Pawn structure | +19 ± 41 | 82 % |
 | Repetition detection | +12 ± 22 | 86 % |
 | Logarithmic reductions | +10 ± 41 | 68 % |
 | History kept between moves | +7 ± 38 | 64 % |
+| Keeping the best move when time runs out | -24 ± 39 | 11 % |
 
 *Better?* is the probability that the change really makes the engine stronger. You can't just add these numbers up: Octarine plays against itself here, and each gain depends on what was already in the engine.
+
+The last one looks bad, but 200 games can't measure such a small change. I kept it because it costs almost nothing, and because Stockfish preferred the new move more often than the old one when I compared them on 163 positions.
 
 ## Roadmap
 
