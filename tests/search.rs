@@ -89,7 +89,7 @@ fn matches_the_reference_scores() {
         (
             "kiwipete",
             "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1",
-            [50, 50],
+            [51, 51],
         ),
         (
             "position 5",
@@ -196,14 +196,23 @@ fn best_move_is_none_when_the_game_is_over() {
 }
 
 /// Quiescence without pruning: the evaluation, or the best capture if it does better.
-fn plain_quiescence(pos: &Position) -> Score {
-    generate_moves(pos)
+/// In check, the evaluation does not count: every move is tried, and having none is mate.
+fn plain_quiescence(pos: &Position, ply: u8) -> Score {
+    let in_check = pos.is_in_check(pos.side_to_move());
+    let best_reply = generate_moves(pos)
         .into_iter()
-        .filter(|mv| pos.piece_at(mv.to).is_some())
+        .filter(|mv| in_check || pos.piece_at(mv.to).is_some())
         .map(|mv| pos.make_move(mv))
         .filter(Position::is_legal)
-        .map(|next_pos| -plain_quiescence(&next_pos))
-        .fold(evaluate(pos), Score::max)
+        .map(|next_pos| -plain_quiescence(&next_pos, ply + 1))
+        .max();
+    match best_reply {
+        // No legal move: let the engine give the mate score.
+        None if in_check => alpha_beta(pos, 1, ply, -INFINITY, INFINITY),
+        Some(score) if in_check => score,
+        Some(score) => score.max(evaluate(pos)),
+        None => evaluate(pos),
+    }
 }
 
 /// Negamax without pruning: slower, but simple enough to be the reference.
@@ -251,7 +260,7 @@ fn quiescence_pruning_does_not_change_the_score() {
             let next_pos = pos.make_move(mv);
             if next_pos.is_legal() {
                 let got = alpha_beta(&next_pos, 0, 0, -INFINITY, INFINITY);
-                assert_eq!(got, plain_quiescence(&next_pos), "{fen}, after {mv}");
+                assert_eq!(got, plain_quiescence(&next_pos, 0), "{fen}, after {mv}");
             }
         }
     }
@@ -384,4 +393,44 @@ fn best_move_stores_a_reusable_score_for_the_root() {
         );
         assert_eq!(searcher.search_root(&pos, 2), first, "{fen}");
     }
+}
+
+#[test]
+fn depth_zero_sees_that_the_side_to_move_is_checkmated() {
+    let fen = "rnb1kbnr/pppp1ppp/8/4p3/6Pq/5P2/PPPPP2P/RNBQKBNR w KQkq - 1 3";
+    let score = search(fen, 0);
+    assert!(is_winning_mate(-score), "got {score}");
+}
+
+#[test]
+fn depth_zero_sees_a_mate_given_by_a_capture() {
+    // Qxf7#: the reply is searched in check, and there is none.
+    let fen = "r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4";
+    let score = search(fen, 0);
+    assert!(is_winning_mate(score), "got {score}");
+}
+
+#[test]
+fn depth_one_sees_a_quiet_mate() {
+    // Ra8#: the mated side only gets a quiescence search.
+    let score = search("6k1/5ppp/8/8/8/8/8/R3K3 w - - 0 1", 1);
+    assert!(is_winning_mate(score), "got {score}");
+}
+
+#[test]
+fn depth_zero_must_answer_a_check() {
+    // The rook skewers king and queen: White is ahead, but the king has to move and Rxe1
+    // wins the queen. Keeping the evaluation is not an option.
+    let fen = "k3r3/8/8/8/4K3/8/8/4Q3 w - - 0 1";
+    let pos = Position::from_fen(fen).expect("valid FEN");
+    let score = search(fen, 0);
+    assert!(evaluate(&pos) > 0, "White is ahead");
+    assert!(score < 0, "got {score}");
+}
+
+#[test]
+fn depth_zero_can_answer_a_check_with_a_quiet_move() {
+    // White has no capture, but the king can step aside: this is not mate.
+    let score = search("k3r3/8/8/8/8/8/8/4K2R w - - 0 1", 0);
+    assert!(!is_winning_mate(-score), "got {score}");
 }

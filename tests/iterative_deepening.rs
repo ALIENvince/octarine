@@ -5,6 +5,7 @@ mod common;
 use std::time::{Duration, Instant};
 
 use octarine::game::Game;
+use octarine::moves::Move;
 use octarine::position::Position;
 use octarine::search::{Limits, best_move, iterative_deepening};
 
@@ -12,7 +13,8 @@ use common::{no_history, table};
 
 const KIWIPETE: &str = "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1";
 /// White mates in two moves (three plies): Ra7 or Rb7 first, then the other rook on the back rank.
-const MATE_IN_TWO: &str = "7k/8/8/8/8/8/R7/1R4K1 w - - 0 1";
+/// The pawn on g2 is a bait: a shallow search takes it instead.
+const MATE_IN_TWO: &str = "7k/8/8/8/8/8/R5p1/1R4K1 w - - 0 1";
 const STALEMATE: &str = "7k/5Q2/6K1/8/8/8/8/8 b - - 0 1";
 const CHECKMATE: &str = "7k/6Q1/6K1/8/8/8/8/8 b - - 0 1";
 
@@ -28,8 +30,13 @@ fn limits(soft: Duration) -> Limits {
 fn reaches_the_maximum_depth_when_there_is_time() {
     let game = game(MATE_IN_TWO);
     let shallow = best_move(&game, 1, None, &mut table(), &mut no_history());
-    let deep = best_move(&game, 3, None, &mut table(), &mut no_history());
-    assert_ne!(shallow, deep, "the position must tell the depths apart");
+    // Both moves mate in two: which one is played depends on the move order.
+    let mates = ["a2a7", "b1b7"];
+    let is_mate = |mv: Option<Move>| mv.is_some_and(|mv| mates.contains(&mv.to_string().as_str()));
+    assert!(
+        !is_mate(shallow),
+        "the position must tell the depths apart, got {shallow:?}"
+    );
 
     let found = iterative_deepening(
         &game,
@@ -38,7 +45,7 @@ fn reaches_the_maximum_depth_when_there_is_time() {
         &mut table(),
         &mut no_history(),
     );
-    assert_eq!(found, deep);
+    assert!(is_mate(found), "got {found:?}");
 }
 
 #[test]
