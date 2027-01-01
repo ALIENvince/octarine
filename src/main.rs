@@ -1,5 +1,5 @@
 use std::io;
 
 fn main() -> io::Result<()> {
-    octarine::uci::run(io::stdin().lock(), io::stdout().lock())
+    octarine::uci::run(io::BufReader::new(io::stdin()), io::stdout().lock())
 }

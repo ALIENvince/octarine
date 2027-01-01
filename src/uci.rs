@@ -1,4 +1,6 @@
 use std::io::{self, BufRead, Write};
+use std::sync::mpsc;
+use std::thread;
 use std::time::Duration;
 
 use crate::engine::{Engine, START_FEN};
@@ -104,76 +106,88 @@ pub fn parse_position(args: &str) -> Option<Game> {
 /// # Panics
 ///
 /// Panics if `START_FEN` is invalid, which would be a bug.
-pub fn run(input: impl BufRead, mut output: impl Write) -> io::Result<()> {
-    let mut engine = Engine::new();
+pub fn run(input: impl BufRead + Send, mut output: impl Write) -> io::Result<()> {
+    thread::scope(|s| {
+        let mut engine = Engine::new();
 
-    for line in input.lines() {
-        let line = line?;
-        let (cmd, arg) = line.split_once(' ').unwrap_or((&line, ""));
-        match cmd {
-            "quit" => return Ok(()),
-            "uci" => {
-                writeln!(
-                    output,
-                    "id name octarine {}\nid author ALIEN",
-                    env!("CARGO_PKG_VERSION")
-                )?;
-                writeln!(output, "uciok")?;
-            }
-            "isready" => {
-                writeln!(output, "readyok")?;
-            }
-            "ucinewgame" => {
-                engine.table.clear();
-                engine.quiet_history.fill([[0; 64]; 64]);
-            }
-            "position" => {
-                if let Some(new_game) = parse_position(arg) {
-                    engine.game = new_game;
-                } else {
-                    writeln!(output, "info string invalid position")?;
+        let (tx, rx) = mpsc::channel();
+        s.spawn(move || {
+            for line in input.lines() {
+                let is_quit = matches!(&line, Ok(cmd) if cmd.trim() == "quit");
+                if tx.send(line).is_err() || is_quit {
+                    break;
                 }
             }
-            "go" => {
-                let side = engine.game.position().side_to_move();
-                engine.decay_history();
+        });
 
-                let budget = go_budget(arg, side);
-                let max_depth = if let Some(depth) = go_depth(arg) {
-                    depth
-                } else if budget.is_none() {
-                    DEPTH
-                } else {
-                    MAX_DEPTH
-                };
-
-                let mv = iterative_deepening(
-                    &engine.game,
-                    max_depth,
-                    budget.as_ref(),
-                    &mut engine.table,
-                    &mut engine.quiet_history,
-                    |report| {
-                        let _ = writeln!(
-                            output,
-                            "info depth {} score {} time {}",
-                            report.depth,
-                            score_to_uci(report.score),
-                            report.elapsed.as_millis()
-                        );
-                    },
-                );
-
-                if let Some(mv) = mv {
-                    writeln!(output, "bestmove {mv}")?;
-                } else {
-                    writeln!(output, "bestmove 0000")?;
+        for line in rx {
+            let line = line?;
+            let (cmd, arg) = line.split_once(' ').unwrap_or((&line, ""));
+            match cmd {
+                "quit" => return Ok(()),
+                "uci" => {
+                    writeln!(
+                        output,
+                        "id name octarine {}\nid author ALIEN",
+                        env!("CARGO_PKG_VERSION")
+                    )?;
+                    writeln!(output, "uciok")?;
                 }
+                "isready" => {
+                    writeln!(output, "readyok")?;
+                }
+                "ucinewgame" => {
+                    engine.table.clear();
+                    engine.quiet_history.fill([[0; 64]; 64]);
+                }
+                "position" => {
+                    if let Some(new_game) = parse_position(arg) {
+                        engine.game = new_game;
+                    } else {
+                        writeln!(output, "info string invalid position")?;
+                    }
+                }
+                "go" => {
+                    let side = engine.game.position().side_to_move();
+                    engine.decay_history();
+
+                    let budget = go_budget(arg, side);
+                    let max_depth = if let Some(depth) = go_depth(arg) {
+                        depth
+                    } else if budget.is_none() {
+                        DEPTH
+                    } else {
+                        MAX_DEPTH
+                    };
+
+                    let mv = iterative_deepening(
+                        &engine.game,
+                        max_depth,
+                        budget.as_ref(),
+                        &mut engine.table,
+                        &mut engine.quiet_history,
+                        |report| {
+                            let _ = writeln!(
+                                output,
+                                "info depth {} score {} time {}",
+                                report.depth,
+                                score_to_uci(report.score),
+                                report.elapsed.as_millis()
+                            );
+                        },
+                    );
+
+                    if let Some(mv) = mv {
+                        writeln!(output, "bestmove {mv}")?;
+                    } else {
+                        writeln!(output, "bestmove 0000")?;
+                    }
+                }
+                _ => {}
             }
-            _ => {}
         }
-    }
-    Ok(())
+        Ok(())
+    })
 }
 
 #[cfg(test)]
