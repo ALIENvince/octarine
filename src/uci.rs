@@ -2,11 +2,12 @@ use std::io::{self, BufRead, Write};
 use std::time::Duration;
 
 use crate::engine::{Engine, START_FEN};
+use crate::eval::Score;
 use crate::game::Game;
 use crate::movegen::generate_moves;
 use crate::moves::Move;
 use crate::position::Position;
-use crate::search::{Limits, iterative_deepening};
+use crate::search::{Limits, MATE, MATE_THRESHOLD, iterative_deepening};
 use crate::types::Color;
 
 const DEPTH: u8 = 5;
@@ -53,6 +54,18 @@ fn go_value(args: &str, name: &str) -> Option<i64> {
 fn go_depth(args: &str) -> Option<u8> {
     let depth = go_value(args, "depth")?;
     u8::try_from(depth.clamp(1, i64::from(MAX_DEPTH))).ok()
+}
+
+fn score_to_uci(score: Score) -> String {
+    if score >= MATE_THRESHOLD {
+        let mate = (MATE - score + 1) / 2;
+        return format!("mate {mate}");
+    }
+    if score <= -MATE_THRESHOLD {
+        let mate = (-MATE - score) / 2;
+        return format!("mate {mate}");
+    }
+    format!("cp {score}")
 }
 
 #[must_use]
@@ -136,6 +149,15 @@ pub fn run(input: impl BufRead, mut output: impl Write) -> io::Result<()> {
                     budget.as_ref(),
                     &mut engine.table,
                     &mut engine.quiet_history,
+                    |report| {
+                        let _ = writeln!(
+                            output,
+                            "info depth {} score {} time {}",
+                            report.depth,
+                            score_to_uci(report.score),
+                            report.elapsed.as_millis()
+                        );
+                    },
                 );
 
                 if let Some(mv) = mv {

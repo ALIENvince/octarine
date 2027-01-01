@@ -13,8 +13,8 @@ const DRAW: Score = 0;
 const INFINITY: Score = Score::MAX;
 const HISTORY_DIV: Score = 32;
 const HISTORY_MAX: Score = 1024;
-const MATE: Score = 100_000;
-const MATE_THRESHOLD: Score = MATE - 255;
+pub(crate) const MATE: Score = 100_000;
+pub(crate) const MATE_THRESHOLD: Score = MATE - 255;
 const MAX_PLY: usize = 256;
 const VICTIM_FACTOR: Score = 10;
 
@@ -23,6 +23,12 @@ pub type QuietHistory = Vec<[[Score; 64]; 64]>;
 pub struct Limits {
     pub soft: Duration,
     pub hard: Duration,
+}
+
+pub struct DepthReport {
+    pub depth: u8,
+    pub score: Score,
+    pub elapsed: Duration,
 }
 
 pub struct Searcher<'engine> {
@@ -365,16 +371,32 @@ pub fn iterative_deepening(
     limits: Option<&Limits>,
     table: &mut TranspositionTable,
     quiet_history: &mut QuietHistory,
+    mut on_depth: impl FnMut(DepthReport),
 ) -> Option<Move> {
     let start = Instant::now();
     let hard_limit = limits.map(|limits| start + limits.hard);
     let mut searcher = Searcher::new(game.history().to_vec(), None, table, quiet_history);
     let mut best = searcher.search_root(game.position(), 1);
     searcher.hard_limit = hard_limit;
+    if let Some((_, score)) = best {
+        on_depth(DepthReport {
+            depth: 1,
+            score,
+            elapsed: start.elapsed(),
+        });
+    }
+
     for depth in 2..=max_depth {
         if limits.is_none_or(|l| start.elapsed() <= l.soft)
             && let Some(res) = searcher.search_root(game.position(), depth)
         {
+            if !searcher.is_time_up() {
+                on_depth(DepthReport {
+                    depth,
+                    score: res.1,
+                    elapsed: start.elapsed(),
+                });
+            }
             best = Some(res);
         }
     }
