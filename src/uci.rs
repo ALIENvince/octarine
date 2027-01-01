@@ -1,8 +1,8 @@
 use std::io::{self, BufRead, Write};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc;
-use std::thread;
 use std::time::Duration;
+use std::{thread, time};
 
 use crate::engine::{Engine, START_FEN};
 use crate::eval::Score;
@@ -164,9 +164,11 @@ pub fn run(input: impl BufRead + Send, mut output: impl Write) -> io::Result<()>
                     engine.decay_history();
 
                     let budget = go_budget(arg, side);
+                    let is_infinite = arg.split_whitespace().any(|opt| opt == "infinite");
+
                     let max_depth = if let Some(depth) = go_depth(arg) {
                         depth
-                    } else if budget.is_none() {
+                    } else if budget.is_none() && !is_infinite {
                         DEPTH
                     } else {
                         MAX_DEPTH
@@ -189,6 +191,12 @@ pub fn run(input: impl BufRead + Send, mut output: impl Write) -> io::Result<()>
                             );
                         },
                     );
+
+                    let ten_ms = time::Duration::from_millis(10);
+
+                    while is_infinite && !ptr_stop_atomic.load(Ordering::Relaxed) {
+                        thread::sleep(ten_ms);
+                    }
 
                     if let Some(mv) = mv {
                         writeln!(output, "bestmove {mv}")?;
