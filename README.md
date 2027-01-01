@@ -83,6 +83,7 @@ I restarted from scratch in early December 2026. The dates show when each step w
 - [x] UCI protocol, to play in a chess interface *(Dec 25)*
 - [x] Zobrist hashing: a 64-bit key for each position *(Dec 27)*
 - [x] Repetition detection and time management *(Dec 27 and 28)*
+- [x] Analysis in a chess interface: score at each depth, fixed depth or time, infinite search until `stop` *(Dec 31 and Jan 1)*
 
 **3. A better search** (in progress)
 - [x] Move ordering: captures, killer moves, history *(Dec 26 to 29)*
@@ -115,7 +116,7 @@ cargo test              # unit tests and shallow perft
 cargo perft             # deep perft
 ```
 
-Add the binary as a UCI engine in your chess interface. `scripts/match.sh` makes two versions play against each other (it needs [fastchess](https://github.com/Disservin/fastchess)).
+Add the binary as a UCI engine in your chess interface, to play against it or to analyse a position. `scripts/match.sh` makes two versions play against each other (it needs [fastchess](https://github.com/Disservin/fastchess)).
 
 ## How AI is used
 
