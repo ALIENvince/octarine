@@ -80,6 +80,7 @@ fn the_hard_limit_interrupts_a_depth_and_keeps_a_move() {
         Some(&limits),
         &mut table(),
         &mut no_history(),
+        |_| {},
     );
     // Loose on purpose: test machines can be slow.
     assert!(start.elapsed() < Duration::from_secs(5));

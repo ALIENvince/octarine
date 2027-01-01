@@ -171,3 +171,28 @@ pub fn run(input: impl BufRead, mut output: impl Write) -> io::Result<()> {
     }
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn score_to_uci_writes_centipawns() {
+        assert_eq!(score_to_uci(0), "cp 0");
+        assert_eq!(score_to_uci(35), "cp 35");
+        assert_eq!(score_to_uci(-120), "cp -120");
+    }
+
+    #[test]
+    fn score_to_uci_counts_our_mates_in_moves() {
+        assert_eq!(score_to_uci(MATE - 1), "mate 1");
+        assert_eq!(score_to_uci(MATE - 3), "mate 2");
+        assert_eq!(score_to_uci(MATE - 5), "mate 3");
+    }
+
+    #[test]
+    fn score_to_uci_writes_negative_mates_when_we_are_mated() {
+        assert_eq!(score_to_uci(-MATE + 2), "mate -1");
+        assert_eq!(score_to_uci(-MATE + 4), "mate -2");
+    }
+}

@@ -231,8 +231,54 @@ fn run_answers_the_null_move_when_there_is_no_legal_move() {
 
 #[test]
 fn run_searches_again_after_a_new_game() {
-    let lines = talk("position startpos\ngo\nucinewgame\nposition startpos\ngo\nquit\n");
+    let mut lines = talk("position startpos\ngo\nucinewgame\nposition startpos\ngo\nquit\n");
+    lines.retain(|line| line.starts_with("bestmove "));
     assert_eq!(lines.len(), 2);
     // Nothing learnt in the first game may change the second one.
     assert_eq!(lines[0], lines[1]);
+}
+
+/// Returns the `info depth` lines of the answer to `input`.
+fn info_lines(input: &str) -> Vec<String> {
+    let mut lines = talk(input);
+    lines.retain(|line| line.starts_with("info depth "));
+    lines
+}
+
+#[test]
+fn run_reports_each_depth_before_the_best_move() {
+    let lines = talk("go depth 3\nquit\n");
+    assert_eq!(lines.len(), 4, "{lines:?}");
+    for (line, depth) in lines.iter().zip(1..=3) {
+        let start = format!("info depth {depth} score cp ");
+        assert!(line.starts_with(&start), "{line:?}");
+        let (_, time) = line.split_once(" time ").expect("the line has a time");
+        assert!(time.parse::<u64>().is_ok(), "{line:?}");
+    }
+    assert!(lines[3].starts_with("bestmove "), "{lines:?}");
+}
+
+#[test]
+fn run_reports_a_mate_in_moves() {
+    // White mates in two with Ra6.
+    let lines = info_lines("position fen kbK5/pp6/1P6/8/8/8/8/R7 w - - 0 1\ngo depth 4\nquit\n");
+    let last = lines.last().expect("at least one depth is reported");
+    assert!(last.starts_with("info depth 4 score mate 2 "), "{last:?}");
+}
+
+#[test]
+fn run_reports_the_first_depth_even_without_time() {
+    let lines = info_lines("go movetime 0\nquit\n");
+    assert!(
+        lines
+            .first()
+            .is_some_and(|line| line.starts_with("info depth 1 ")),
+        "{lines:?}"
+    );
+}
+
+#[test]
+fn run_reports_nothing_when_there_is_no_legal_move() {
+    let lines = info_lines("position fen 7k/5Q2/6K1/8/8/8/8/8 b - - 0 1\ngo depth 3\nquit\n");
+    assert!(lines.is_empty(), "{lines:?}");
 }
