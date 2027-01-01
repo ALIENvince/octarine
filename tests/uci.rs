@@ -153,6 +153,10 @@ fn run_introduces_itself() {
         lines.iter().any(|line| line.starts_with("id name ")),
         "{lines:?}"
     );
+    assert!(
+        lines.iter().any(|line| line.starts_with("id author ")),
+        "{lines:?}"
+    );
     assert_eq!(lines.last().map(String::as_str), Some("uciok"));
 }
 
