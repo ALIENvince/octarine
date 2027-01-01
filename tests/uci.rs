@@ -1,5 +1,7 @@
 //! Tests for the UCI module.
 
+use std::io::{BufRead, BufReader, Write, pipe};
+use std::thread;
 use std::time::{Duration, Instant};
 
 use octarine::moves::{Move, MoveKind};
@@ -128,6 +130,8 @@ fn parse_position_rejects_an_invalid_start() {
 }
 
 /// Sends `input` to the engine and returns the lines it answers.
+///
+/// `quit` interrupts a running search: to get a complete one, let `input` end after `go`.
 fn talk(input: &str) -> Vec<String> {
     let mut output = Vec::new();
     run(input.as_bytes(), &mut output).expect("writing to a Vec cannot fail");
@@ -186,7 +190,7 @@ fn run_plays_a_legal_move_from_the_starting_position() {
 fn run_stops_at_the_requested_depth() {
     // White mates in two with Ra6 only: three plies are needed to see it.
     let fen = "kbK5/pp6/1P6/8/8/8/8/R7 w - - 0 1";
-    let play = |go: &str| answered_move(&format!("position fen {fen}\n{go}\nquit\n"));
+    let play = |go: &str| answered_move(&format!("position fen {fen}\n{go}\n"));
     assert_ne!(play("go depth 1"), "a1a6");
     assert_eq!(play("go depth 3"), "a1a6");
 }
@@ -197,7 +201,7 @@ fn run_respects_the_depth_and_the_time_together() {
     let limit = Duration::from_secs(5);
     for go in ["go depth 1 movetime 60000", "go depth 64 movetime 50"] {
         let start = Instant::now();
-        let text = answered_move(&format!("{go}\nquit\n"));
+        let text = answered_move(&format!("{go}\n"));
         assert!(parse(START, &text).is_some(), "illegal move {text:?}");
         assert!(start.elapsed() < limit, "{go} took {:?}", start.elapsed());
     }
@@ -207,17 +211,14 @@ fn run_respects_the_depth_and_the_time_together() {
 fn run_searches_the_position_it_received() {
     // White takes the undefended queen.
     let fen = "4k3/8/8/3q4/8/8/8/3RK3 w - - 0 1";
-    assert_eq!(
-        answered_move(&format!("position fen {fen}\ngo\nquit\n")),
-        "d1d5"
-    );
+    assert_eq!(answered_move(&format!("position fen {fen}\ngo\n")), "d1d5");
 }
 
 #[test]
 fn run_plays_the_moves_of_the_position_command() {
     // After e2e4 it is Black's turn, so the answer must be a black move.
     let after = "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1";
-    let text = answered_move("position startpos moves e2e4\ngo\nquit\n");
+    let text = answered_move("position startpos moves e2e4\ngo\n");
     assert!(parse(after, &text).is_some(), "illegal move {text:?}");
 }
 
@@ -228,14 +229,14 @@ fn run_answers_the_null_move_when_there_is_no_legal_move() {
         "R5k1/5ppp/8/8/8/8/8/4K3 b - - 0 1",
         "k7/2Q5/8/8/8/8/8/4K3 b - - 0 1",
     ] {
-        let text = answered_move(&format!("position fen {fen}\ngo\nquit\n"));
+        let text = answered_move(&format!("position fen {fen}\ngo\n"));
         assert_eq!(text, "0000", "{fen}");
     }
 }
 
 #[test]
 fn run_searches_again_after_a_new_game() {
-    let mut lines = talk("position startpos\ngo\nucinewgame\nposition startpos\ngo\nquit\n");
+    let mut lines = talk("position startpos\ngo\nucinewgame\nposition startpos\ngo\n");
     lines.retain(|line| line.starts_with("bestmove "));
     assert_eq!(lines.len(), 2);
     // Nothing learnt in the first game may change the second one.
@@ -251,7 +252,7 @@ fn info_lines(input: &str) -> Vec<String> {
 
 #[test]
 fn run_reports_each_depth_before_the_best_move() {
-    let lines = talk("go depth 3\nquit\n");
+    let lines = talk("go depth 3\n");
     assert_eq!(lines.len(), 4, "{lines:?}");
     for (line, depth) in lines.iter().zip(1..=3) {
         let start = format!("info depth {depth} score cp ");
@@ -265,7 +266,7 @@ fn run_reports_each_depth_before_the_best_move() {
 #[test]
 fn run_reports_a_mate_in_moves() {
     // White mates in two with Ra6.
-    let lines = info_lines("position fen kbK5/pp6/1P6/8/8/8/8/R7 w - - 0 1\ngo depth 4\nquit\n");
+    let lines = info_lines("position fen kbK5/pp6/1P6/8/8/8/8/R7 w - - 0 1\ngo depth 4\n");
     let last = lines.last().expect("at least one depth is reported");
     assert!(last.starts_with("info depth 4 score mate 2 "), "{last:?}");
 }
@@ -283,6 +284,53 @@ fn run_reports_the_first_depth_even_without_time() {
 
 #[test]
 fn run_reports_nothing_when_there_is_no_legal_move() {
-    let lines = info_lines("position fen 7k/5Q2/6K1/8/8/8/8/8 b - - 0 1\ngo depth 3\nquit\n");
+    let lines = info_lines("position fen 7k/5Q2/6K1/8/8/8/8/8 b - - 0 1\ngo depth 3\n");
     assert!(lines.is_empty(), "{lines:?}");
+}
+
+#[test]
+fn run_keeps_answering_after_stop() {
+    let lines = talk("stop\nisready\nquit\n");
+    assert!(
+        lines.iter().any(|line| line == "readyok"),
+        "stop must not end the program: {lines:?}"
+    );
+}
+
+#[test]
+fn run_stops_the_search_at_quit() {
+    // Depth 64 would take ages: only `quit` can end it.
+    let text = answered_move("go depth 64\nquit\n");
+    assert!(parse(START, &text).is_some(), "illegal move {text:?}");
+}
+
+#[test]
+fn run_stops_each_search_at_stop() {
+    let (engine_input, mut to_engine) = pipe().expect("a pipe can be created");
+    let (from_engine, engine_output) = pipe().expect("a pipe can be created");
+
+    thread::scope(|s| {
+        s.spawn(move || run(BufReader::new(engine_input), engine_output));
+        let mut lines = BufReader::new(from_engine).lines();
+        let mut next_line = || lines.next().expect("the engine answers").expect("UTF-8");
+
+        // Twice: the first `stop` must not cut the second search short.
+        for _ in 0..2 {
+            writeln!(to_engine, "ucinewgame\ngo depth 64").expect("the engine listens");
+            for depth in 1..=4 {
+                let line = next_line();
+                let start = format!("info depth {depth} ");
+                assert!(line.starts_with(&start), "stopped too early: {line:?}");
+            }
+            writeln!(to_engine, "stop").expect("the engine listens");
+
+            let mut line = next_line();
+            while line.starts_with("info ") {
+                line = next_line();
+            }
+            let text = line.strip_prefix("bestmove ").expect("a best move");
+            assert!(parse(START, text).is_some(), "illegal move {text:?}");
+        }
+        writeln!(to_engine, "quit").expect("the engine listens");
+    });
 }

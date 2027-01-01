@@ -3,6 +3,7 @@
 
 mod common;
 
+use std::sync::atomic::AtomicBool;
 use std::time::{Duration, Instant};
 
 use octarine::eval::Score;
@@ -80,6 +81,7 @@ fn the_hard_limit_interrupts_a_depth_and_keeps_a_move() {
         Some(&limits),
         &mut table(),
         &mut no_history(),
+        &AtomicBool::new(false),
         |_| {},
     );
     // Loose on purpose: test machines can be slow.

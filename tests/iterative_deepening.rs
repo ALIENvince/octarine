@@ -2,6 +2,7 @@
 
 mod common;
 
+use std::sync::atomic::AtomicBool;
 use std::time::{Duration, Instant};
 
 use octarine::game::Game;
@@ -44,6 +45,7 @@ fn reaches_the_maximum_depth_when_there_is_time() {
         Some(&limits(Duration::from_secs(60))),
         &mut table(),
         &mut no_history(),
+        &AtomicBool::new(false),
         |_| {},
     );
     assert!(is_mate(found), "got {found:?}");
@@ -61,7 +63,15 @@ fn reaches_the_maximum_depth_without_any_limit() {
         "the position must tell the depths apart, got {shallow:?}"
     );
 
-    let found = iterative_deepening(&game, 3, None, &mut table(), &mut no_history(), |_| {});
+    let found = iterative_deepening(
+        &game,
+        3,
+        None,
+        &mut table(),
+        &mut no_history(),
+        &AtomicBool::new(false),
+        |_| {},
+    );
     assert!(is_mate(found), "got {found:?}");
 }
 
@@ -74,6 +84,7 @@ fn plays_the_depth_one_move_without_any_time() {
         Some(&limits(Duration::ZERO)),
         &mut table(),
         &mut no_history(),
+        &AtomicBool::new(false),
         |_| {},
     );
     assert!(found.is_some());
@@ -92,6 +103,7 @@ fn stops_long_before_the_maximum_depth_when_time_is_spent() {
         Some(&limits(Duration::from_millis(1))),
         &mut table(),
         &mut no_history(),
+        &AtomicBool::new(false),
         |_| {},
     );
     assert!(found.is_some());
@@ -108,6 +120,7 @@ fn finds_no_move_when_the_game_is_over() {
             Some(&limits(Duration::from_secs(1))),
             &mut table(),
             &mut no_history(),
+            &AtomicBool::new(false),
             |_| {},
         );
         assert_eq!(found, None, "{fen}");

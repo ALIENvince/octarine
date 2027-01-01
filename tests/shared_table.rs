@@ -2,6 +2,7 @@
 
 mod common;
 
+use std::sync::atomic::AtomicBool;
 use std::time::Duration;
 
 use octarine::game::Game;
@@ -50,6 +51,7 @@ fn iterative_deepening_leaves_its_result_in_the_table() {
         Some(&limits()),
         &mut table,
         &mut quiet_history,
+        &AtomicBool::new(false),
         |_| {},
     );
     let entry = table.get(zobrist_hash(&pos)).expect("the root is stored");
@@ -70,6 +72,7 @@ fn a_table_kept_during_the_game_does_not_delay_the_mate() {
         Some(&limits()),
         &mut table,
         &mut quiet_history,
+        &AtomicBool::new(false),
         |_| {},
     ) {
         game.play(mv);
@@ -90,6 +93,7 @@ fn iterative_deepening_leaves_its_scores_in_the_quiet_history() {
         Some(&limits()),
         &mut table(),
         &mut quiet_history,
+        &AtomicBool::new(false),
         |_| {},
     );
     assert_ne!(quiet_history, no_history());
