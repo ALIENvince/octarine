@@ -1,4 +1,5 @@
 use std::io::{self, BufRead, Write};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc;
 use std::thread;
 use std::time::Duration;
@@ -107,6 +108,9 @@ pub fn parse_position(args: &str) -> Option<Game> {
 ///
 /// Panics if `START_FEN` is invalid, which would be a bug.
 pub fn run(input: impl BufRead + Send, mut output: impl Write) -> io::Result<()> {
+    let stop_atomic = AtomicBool::new(false);
+    let ptr_stop_atomic = &stop_atomic;
+
     thread::scope(|s| {
         let mut engine = Engine::new();
 
@@ -114,6 +118,14 @@ pub fn run(input: impl BufRead + Send, mut output: impl Write) -> io::Result<()>
         s.spawn(move || {
             for line in input.lines() {
                 let is_quit = matches!(&line, Ok(cmd) if cmd.trim() == "quit");
+                let is_stop = matches!(&line, Ok(cmd) if cmd.trim() == "stop");
+                let is_go = matches!(&line, Ok(cmd) if cmd.starts_with("go"));
+                if is_go {
+                    ptr_stop_atomic.store(false, Ordering::Relaxed);
+                }
+                if is_stop || is_quit {
+                    ptr_stop_atomic.store(true, Ordering::Relaxed);
+                }
                 if tx.send(line).is_err() || is_quit {
                     break;
                 }
@@ -166,6 +178,7 @@ pub fn run(input: impl BufRead + Send, mut output: impl Write) -> io::Result<()>
                         budget.as_ref(),
                         &mut engine.table,
                         &mut engine.quiet_history,
+                        ptr_stop_atomic,
                         |report| {
                             let _ = writeln!(
                                 output,

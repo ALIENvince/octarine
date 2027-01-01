@@ -1,3 +1,4 @@
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use crate::eval::{Score, evaluate, piece_value};
@@ -37,6 +38,7 @@ pub struct Searcher<'engine> {
     table: &'engine mut TranspositionTable,
     killers: [[Option<Move>; 2]; MAX_PLY],
     quiet_history: &'engine mut QuietHistory,
+    stop_flag: Option<&'engine AtomicBool>,
 }
 impl<'engine> Searcher<'engine> {
     #[must_use]
@@ -52,6 +54,7 @@ impl<'engine> Searcher<'engine> {
             table,
             killers: [[None; 2]; MAX_PLY],
             quiet_history,
+            stop_flag: None,
         }
     }
 
@@ -62,6 +65,9 @@ impl<'engine> Searcher<'engine> {
 
     fn is_time_up(&self) -> bool {
         self.hard_limit.is_some_and(|limit| limit <= Instant::now())
+            || self
+                .stop_flag
+                .is_some_and(|flag| flag.load(Ordering::Relaxed))
     }
 
     fn is_repetition(&self) -> bool {
@@ -371,6 +377,7 @@ pub fn iterative_deepening(
     limits: Option<&Limits>,
     table: &mut TranspositionTable,
     quiet_history: &mut QuietHistory,
+    stop_flag: &AtomicBool,
     mut on_depth: impl FnMut(DepthReport),
 ) -> Option<Move> {
     let start = Instant::now();
@@ -378,6 +385,7 @@ pub fn iterative_deepening(
     let mut searcher = Searcher::new(game.history().to_vec(), None, table, quiet_history);
     let mut best = searcher.search_root(game.position(), 1);
     searcher.hard_limit = hard_limit;
+    searcher.stop_flag = Some(stop_flag);
     if let Some((_, score)) = best {
         on_depth(DepthReport {
             depth: 1,
