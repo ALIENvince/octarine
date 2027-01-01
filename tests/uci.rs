@@ -1,6 +1,7 @@
 //! Tests for the UCI module.
 
 use std::io::{BufRead, BufReader, Write, pipe};
+use std::sync::mpsc;
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -332,5 +333,31 @@ fn run_stops_each_search_at_stop() {
             assert!(parse(START, text).is_some(), "illegal move {text:?}");
         }
         writeln!(to_engine, "quit").expect("the engine listens");
+    });
+}
+
+#[test]
+fn run_waits_for_stop_before_answering_go_infinite() {
+    let (engine_input, mut to_engine) = pipe().expect("a pipe can be created");
+    let (from_engine, engine_output) = pipe().expect("a pipe can be created");
+
+    thread::scope(|s| {
+        s.spawn(move || run(BufReader::new(engine_input), engine_output));
+        let (line_sender, lines) = mpsc::channel();
+        s.spawn(move || {
+            for line in BufReader::new(from_engine).lines() {
+                let _ = line_sender.send(line.expect("UTF-8"));
+            }
+        });
+
+        // Checkmate: the search is over at once, the answer must still wait.
+        let fen = "7k/6Q1/6K1/8/8/8/8/8 b - - 0 1";
+        writeln!(to_engine, "position fen {fen}\ngo infinite").expect("the engine listens");
+        let early = lines.recv_timeout(Duration::from_millis(300));
+        writeln!(to_engine, "stop\nquit").expect("the engine listens");
+
+        assert!(early.is_err(), "answered before stop: {early:?}");
+        let answer = lines.recv_timeout(Duration::from_secs(5));
+        assert_eq!(answer.as_deref(), Ok("bestmove 0000"));
     });
 }
